@@ -7,7 +7,7 @@ import {
 /**
  * GifOptions — كل خيارات تحويل الفيديو إلى GIF في لوحة واحدة.
  *
- * ⚠️ كانت three حقول فقط (من/مدة/عرض) والخادم يتجاهلها ويستخدم قيماً ثابتة
+ *كانت three حقول فقط (من/مدة/عرض) والخادم يتجاهلها ويستخدم قيماً ثابتة
  * ⇒ المستخدم يغيّر الخيارات ولا يحدث شيء. الآن كل قيمة تُرسل مع الطلب
  * وتُقصّ في الخادم (clampGifArgs) وتنعكس على اسم ملف الناتج.
  *
@@ -48,7 +48,7 @@ export default function GifOptions({ value, onChange, durationSec = 0, compact =
     <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3" data-testid="gif-options">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <label className="text-xs font-black text-white/60">
-          🎞️ {t("tools.gifOpts") || (ar ? "خيارات الـGIF" : "GIF options")}
+         {t("tools.gifOpts") || (ar ? "خيارات الـGIF" : "GIF options")}
         </label>
         <div className="flex flex-wrap gap-1.5">
           {GIF_PRESETS.map((p) => (
@@ -86,7 +86,7 @@ export default function GifOptions({ value, onChange, durationSec = 0, compact =
           />
         </div>
         <p className="mt-1 text-[11px] font-bold text-white/45">
-          ✂️ {trimLabel} · {frames} {ar ? "إطار" : "frames"} · ≈{estMB} MB
+         {trimLabel} · {frames} {ar ? "إطار" : "frames"} · ≈{estMB} MB
           {outSeconds !== duration && ` · ${ar ? "بعد السرعة" : "after speed"} ${outSeconds.toFixed(1)}s`}
         </p>
       </div>

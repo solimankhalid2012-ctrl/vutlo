@@ -18,10 +18,10 @@ function readDuration(file) {
 }
 
 /**
- * 🎞️ GifFromVideo — فيديو **محلي على جهازك** ⇒ GIF.
+ *GifFromVideo — فيديو **محلي على جهازك** ⇒ GIF.
  *
- * المسار: (1) رفع الفيديو برابط دائم (2) FFmpeg على الخادم (3) GIF جديد
- * برابط دائم خاص به. كل خطوة لها تقرير مسح — لأن ما يُرفع يُفحص أولاً.
+ * المسار: (1) رفع الفيديو برابط مؤقت (2) FFmpeg على الخادم (3) GIF جديد
+ * برابط مؤقت خاص به. كل خطوة لها تقرير مسح — لأن ما يُرفع يُفحص أولاً.
  */
 export default function GifFromVideo() {
   const { lang } = useLang();
@@ -95,7 +95,7 @@ export default function GifFromVideo() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current?.click(); }}
         data-testid="gif-drop"
       >
-        <div className="dz-icon" aria-hidden="true">🎞️</div>
+        <div className="dz-icon" aria-hidden="true">+</div>
         <div className="dz-title">
           {busy
             ? up ? (ar ? "جارٍ التحويل…" : "Converting…") : `${ar ? "جارٍ الرفع" : "Uploading"} ${Math.round(upPct * 100)}%`
@@ -115,18 +115,18 @@ export default function GifFromVideo() {
       </div>
 
       {err && (
-        <p className="mt-3 text-sm text-red-300" data-testid="gif-error">⚠️ {err.error}</p>
+        <p className="mt-3 text-sm text-red-300" data-testid="gif-error">{err.error}</p>
       )}
 
       {up && (
         <>
           <p className="mt-3 text-xs text-emerald">
-            ✓ {ar ? "تم رفع الفيديو" : "Video uploaded"} ·{" "}
+           {ar ? "تم رفع الفيديو" : "Video uploaded"} ·{" "}
             <code dir="ltr">{up.url}</code>
           </p>
           <GifOptions value={opts} onChange={setOpts} durationSec={dur} />
           <button type="button" className="btn-gold mt-3 w-full" onClick={convert} disabled={busy} data-testid="gif-convert">
-            {busy ? "⏳" : ar ? "حوّل إلى GIF" : "Convert to GIF"}
+            {busy ? (ar ? "جارٍ التحويل…" : "Converting…") : ar ? "حوّل إلى GIF" : "Convert to GIF"}
           </button>
         </>
       )}
@@ -153,8 +153,8 @@ export default function GifFromVideo() {
               data-testid="gif-download"
             >
               {saving
-                ? `⏳ ${ar ? "جارٍ التنزيل" : "Downloading"} ${Math.round(dlPct * 100)}%`
-                : `⬇️ ${ar ? "تنزيل GIF إلى الجهاز" : "Download GIF to my device"}`}
+                ? `${ar ? "جارٍ التنزيل" : "Downloading"} ${Math.round(dlPct * 100)}%`
+                : `${ar ? "تنزيل GIF إلى الجهاز" : "Download GIF to my device"}`}
             </button>
             <a
               href={absoluteUrl(gif.url)}
@@ -174,7 +174,7 @@ export default function GifFromVideo() {
           )}
           {saved && (
             <p className="text-xs font-bold text-emerald" data-testid="gif-saved" role="status">
-              ✓ {ar ? `حُفظ الملف باسم ${gif.name}` : `Saved as ${gif.name}`}
+             {ar ? `حُفظ الملف باسم ${gif.name}` : `Saved as ${gif.name}`}
             </p>
           )}
           {gif.scan && <ScanReport report={gif.scan} compact />}

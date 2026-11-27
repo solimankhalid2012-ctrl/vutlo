@@ -1,8 +1,8 @@
 /**
- * 🧪 المختبر (Lab) + قائمة اللغات + رابط الموقع
+ *المختبر (Lab) + قائمة اللغات + رابط الموقع
  *
  * ثلاث مجموعات:
- *  1) uploadApi.js — ترويسة الاسم المشفّر، التوكن، التقدّم، ونقل خطأ الخادم
+ *  1) uploadApi.js — ترويسة الاسم المشفّر، معرّف التبويب، التقدّم، ونقل خطأ الخادم
  *     مع تقرير المسح إلى الواجهة (كان الخطأ نصاً فقط ⇒ المستخدم رأى "رُفض"
  *     بلا سبب).
  *  2) الماسح داخل المتصفح — ملف ELF اسمه .png يجب أن يُكشف بالنصب لا بالاسم.
@@ -59,23 +59,20 @@ describe("uploadApi — الرفع بالـXHR", () => {
     expect(x.method).toBe("POST");
     expect(x.url).toContain("/api/upload");
     expect(x.url).not.toContain("?");
-    // ⚠️ لو ذهب الاسم إلى query لأمكن تلاعب السجل وتكسر الترويسات
+    //لو ذهب الاسم إلى query لأمكن تلاعب السجل وتكسر الترويسات
     expect(x.headers["X-File-Name"]).toBe(encodeURIComponent("صورة العيد.png"));
     expect(x.headers["X-File-Name"]).toMatch(/%/);
     expect(decodeURIComponent(x.headers["X-File-Name"])).toBe("صورة العيد.png");
   });
 
-  it("يرسل التوكن موجوداً ويغيب بلا توكن", async () => {
-    const p1 = uploadFile(new Blob(["a"]), {});
-    FakeXHR.last.respond(200, { id: "a", url: "/u/a" });
-    await p1;
+  it("يرسل معرّف التبويب ولا يرسل أي توكن مستخدم", async () => {
+    localStorage.setItem("vv-token", "OLD_TOKEN_IGNORED");
+    sessionStorage.setItem("vv-guest", "22222222-3333-4444-8555-666666666666");
+    const p = uploadFile(new Blob(["a"]), {});
+    expect(FakeXHR.last.headers["X-Guest-Id"]).toBe("22222222-3333-4444-8555-666666666666");
     expect(FakeXHR.last.headers.Authorization).toBeUndefined();
-
-    localStorage.setItem("vv-token", "TOK_9");
-    const p2 = uploadFile(new Blob(["a"]), {});
-    expect(FakeXHR.last.headers.Authorization).toBe("Bearer TOK_9");
-    FakeXHR.last.respond(200, { id: "b", url: "/u/b" });
-    await p2;
+    FakeXHR.last.respond(200, { id: "a", url: "/u/a" });
+    await p;
   });
 
   it("يبلّغ عن التقدّم (fetch لا يفعل)", async () => {
@@ -119,19 +116,21 @@ describe("uploadApi — الرفع بالـXHR", () => {
     expect(out.url).toBe("/u/g1");
   });
 
-  it("uploadMeta يمرّر التوكن وabsoluteUrl يبني رابطاً كاملاً", async () => {
+  it("uploadMeta يمرّر معرّف التبويب وabsoluteUrl يبني رابطاً كاملاً", async () => {
     const seen = [];
     globalThis.fetch = async (url, opts) => { seen.push({ url, opts }); return json({ id: "m", name: "x" }); };
-    localStorage.setItem("vv-token", "TOK_M");
+    localStorage.setItem("vv-token", "OLD_TOKEN_IGNORED");
+    sessionStorage.setItem("vv-guest", "33333333-4444-4555-8666-777777777777");
     await uploadMeta("m", "ar");
-    expect(seen[0].opts.headers.Authorization).toBe("Bearer TOK_M");
+    expect(seen[0].opts.headers["X-Guest-Id"]).toBe("33333333-4444-4555-8666-777777777777");
+    expect(seen[0].opts.headers.Authorization).toBeUndefined();
     expect(absoluteUrl("/u/m")).toBe(`${window.location.origin}/u/m`);
     expect(absoluteUrl("https://cdn.example/u/m")).toBe("https://cdn.example/u/m");
   });
 
-  it("السقوف متسقة مع الخادم (50/200MB)", () => {
+  it("سقف واحد للضيوف متسق مع الخادم (50MB)", () => {
     expect(UPLOAD_LIMITS.guest).toBe(50 * 1048576);
-    expect(UPLOAD_LIMITS.user).toBe(200 * 1048576);
+    expect(UPLOAD_LIMITS.user).toBe(50 * 1048576);
   });
 });
 
@@ -174,11 +173,7 @@ describe("صفحة /lab وقائمة اللغات", () => {
 
   beforeEach(() => {
     unhandled = [];
-    globalThis.fetch = async (url) => {
-      const u = String(url);
-      if (u.includes("/api/auth/me")) return json({ error: "غير مصرح" }, false, 401);
-      return json({});
-    };
+    globalThis.fetch = async () => json({});
   });
 
   async function navigate(route) {
@@ -258,16 +253,17 @@ describe("صفحة /lab وقائمة اللغات", () => {
     expect(rep.textContent).toContain("صورة PNG"); // التوقيع السحري، لا الاسم
   });
 
-  it("تبويب الرفع يعرض السقف للزائر (50MB) لا للحساب", async () => {
+  it("تبويب الرفع يعرض سقف الضيف (50MB) ورابطاً مؤقتاً", async () => {
     await navigate("/lab");
     await openTab("upload");
     const body = document.getElementById("root").textContent;
     expect(body).toContain("50MB");
     expect(document.querySelector('[data-testid="upload-drop"]')).toBeTruthy();
-    expect(body).toContain("رابط دائم");
+    expect(body).toContain("رابط مؤقت 7 أيام");
+    expect(body).not.toContain("رابط دائم");
   });
 
-  it("الرفع يبني رابطاً دائماً ويمتد إلى HTML/Markdown", async () => {
+  it("الرفع يبني رابطاً مؤقتاً ويمتد إلى HTML/Markdown", async () => {
     globalThis.XMLHttpRequest = FakeXHR;
     await navigate("/lab");
     await openTab("upload");
@@ -372,7 +368,7 @@ describe("صفحة /lab وقائمة اللغات", () => {
     expect(head.closest("header"), "الأيقونة يجب أن تكون داخل <header>").toBeTruthy();
     expect(head.getAttribute("href")).toBe("https://vutlo.example");
     expect(head.getAttribute("target")).toBe("_blank");
-    // ⚠️ بلا noopener تفتح الصفحة الجديدة مرجعاً لـwindow.opener ⇒ تقدر توجّه
+    //بلا noopener تفتح الصفحة الجديدة مرجعاً لـwindow.opener ⇒ تقدر توجّه
     // تبويبنا لموقع تصيّد عبر window.opener.location
     expect(head.getAttribute("rel")).toContain("noopener");
     expect(head.getAttribute("rel")).toContain("noreferrer");

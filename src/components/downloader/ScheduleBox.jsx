@@ -28,11 +28,11 @@ export default function ScheduleBox({ initialUrl = "" }) {
     if (!url.trim() || !runAt) return;
     try {
       await scheduleDownload({ url: url.trim(), runAt: new Date(runAt).toISOString(), quality, format, ...adv });
-      setMsg("✅ " + t("sched.ok"));
+      setMsg("" + t("sched.ok"));
       setUrl(""); setRunAt("");
       refresh();
     } catch (e) {
-      setMsg("⚠️ " + e.message);
+      setMsg("" + e.message);
     }
     setTimeout(() => setMsg(""), 3000);
   };
@@ -43,7 +43,7 @@ export default function ScheduleBox({ initialUrl = "" }) {
 
   return (
     <div className="card mt-3">
-      <h2 className="font-black">⏰ {t("sched.title")}</h2>
+      <h2 className="font-black">{t("sched.title")}</h2>
       <p className="mt-1 text-sm text-white/55">{t("sched.subtitle")}</p>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">

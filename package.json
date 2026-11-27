@@ -1,7 +1,7 @@
 {
   "name": "vutlo",
   "version": "1.0.0",
-  "description": "Vutlo — Smart Link Recognition Engine for downloading videos from 1000+ sites without watermark. React + Node + yt-dlp.",
+  "description": "Vutlo — Smart link recognition and video downloader for known platforms and yt-dlp supported URLs. React + Node + yt-dlp.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -48,10 +48,8 @@
   },
   "keywords": [
     "video-downloader",
-    "tiktok-no-watermark",
     "youtube-downloader",
     "yt-dlp",
-    "pwa",
     "mp3-converter"
   ],
   "license": "MIT"

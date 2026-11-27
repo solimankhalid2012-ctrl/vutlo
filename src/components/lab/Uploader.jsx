@@ -1,6 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
 import { useLang } from "../../context/LangContext.jsx";
-import { isLoggedIn } from "../../services/authApi.js";
 import { uploadFile, absoluteUrl, downloadFile, UPLOAD_LIMITS } from "../../services/uploadApi.js";
 import ScanReport from "./ScanReport.jsx";
 
@@ -25,8 +24,8 @@ async function copy(text) {
 }
 
 /**
- * ⬆️ Uploader — رفع أي ملف ⇒ **رابط دائم** `/u/<id>` صالح في <img> و<video>
- * والمارك داون وكود المستخدم. السقف: 50MB للزائر و200MB للحساب.
+ *Uploader — رفع أي ملف ⇒ رابط مؤقت `/u/<id>` صالح 7 أيام في <img> و<video>
+ * والمارك داون وكود المستخدم. سقف واحد للجميع (لا حسابات).
  */
 export default function Uploader() {
   const { lang } = useLang();
@@ -42,8 +41,7 @@ export default function Uploader() {
   const [dlPct, setDlPct] = useState(0);
   const inputRef = useRef(null);
 
-  const signed = isLoggedIn();
-  const cap = signed ? UPLOAD_LIMITS.user : UPLOAD_LIMITS.guest;
+  const cap = UPLOAD_LIMITS.guest;
   const capMB = Math.round(cap / 1048576);
 
   const send = useCallback(async (f) => {
@@ -96,11 +94,9 @@ export default function Uploader() {
         <span className="text-white/50">
           {ar ? "السقف الحالي" : "Your limit"}: <b className="text-emerald">{capMB}MB</b>
           {" · "}
-          {signed
-            ? (ar ? "حساب مسجَّل" : "signed in")
-            : (ar ? `زائر — سجّل الدخول لرفع حتى ${Math.round(UPLOAD_LIMITS.user / 1048576)}MB` : `guest — log in for up to ${Math.round(UPLOAD_LIMITS.user / 1048576)}MB`)}
+          {ar ? "رفع كضيف بلا حساب" : "guest upload, no account"}
         </span>
-        <span className="badge badge-emerald">{ar ? "رابط دائم" : "Permanent link"}</span>
+        <span className="badge badge-emerald">{ar ? "رابط مؤقت 7 أيام" : "7-day link"}</span>
       </div>
 
       <div
@@ -114,14 +110,14 @@ export default function Uploader() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current?.click(); }}
         data-testid="upload-drop"
       >
-        <div className="dz-icon" aria-hidden="true">⬆️</div>
+        <div className="dz-icon" aria-hidden="true"></div>
         <div className="dz-title">
           {busy
             ? `${ar ? "جارٍ الرفع" : "Uploading"} ${Math.round(pct * 100)}%`
             : (ar ? "أفلت صورة أو فيديو أو أي ملف" : "Drop an image, video or any file")}
         </div>
         <div className="dz-hint">
-          {file && !busy ? `${file.name} · ${(file.size / 1048576).toFixed(2)}MB` : (ar ? "الملف يُحفظ على رابط دائم لا تنتهي صلاحيته" : "Stored behind a permanent link")}
+          {file && !busy ? `${file.name} · ${(file.size / 1048576).toFixed(2)}MB` : (ar ? "الملف يُحفظ على رابط مؤقت 7 أيام" : "Stored behind a 7-day link")}
         </div>
         <input
           ref={inputRef}
@@ -140,7 +136,7 @@ export default function Uploader() {
 
       {err && (
         <div className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200" data-testid="upload-error">
-          ⚠️ {err.error}
+         {err.error}
           {err.scan && <ScanReport report={{ ...err.scan, texts: null, disclaimer: null }} compact />}
         </div>
       )}
@@ -159,10 +155,10 @@ export default function Uploader() {
               aria-busy={saving}
               data-testid="upload-download"
             >
-              {saving ? `⏳ ${Math.round(dlPct * 100)}%` : `⬇️ ${ar ? "تنزيل" : "Download"}`}
+              {saving ? `${Math.round(dlPct * 100)}%` : `${ar ? "تنزيل" : "Download"}`}
             </button>
             <button type="button" className="btn-ghost-sm" onClick={() => onCopy("main", full)}>
-              {copied === "main" ? "✓" : (ar ? "نسخ" : "Copy")}
+              {copied === "main" ? "" : (ar ? "نسخ" : "Copy")}
             </button>
           </div>
           {saving && (
@@ -184,7 +180,7 @@ export default function Uploader() {
             )}
             {done.mode !== "inline" && (
               <div className="flex items-center gap-3 p-4 text-sm text-white/70">
-                <span aria-hidden="true">📦</span>
+                <span aria-hidden="true"></span>
                 <span className="truncate">{done.name}</span>
                 <span className="ml-auto shrink-0 text-white/40">{(done.size / 1048576).toFixed(2)}MB</span>
               </div>
@@ -197,7 +193,7 @@ export default function Uploader() {
                 <div className="mb-1 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-white/40">
                   {s.label}
                   <button type="button" onClick={() => onCopy(s.key, s.text)} className="text-emerald hover:text-mint">
-                    {copied === s.key ? "✓" : (ar ? "نسخ" : "copy")}
+                    {copied === s.key ? "" : (ar ? "نسخ" : "copy")}
                   </button>
                 </div>
                 <code className="block truncate text-[11px] text-white/70" dir="ltr">{s.text}</code>

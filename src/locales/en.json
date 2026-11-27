@@ -5,36 +5,37 @@
     "blog": "Blog",
     "download": "Download",
     "history": "History",
-    "login": "Login",
-    "register": "Sign up",
     "about": "About",
     "contact": "Contact",
     "privacy": "Privacy",
-    "terms": "Terms"
+    "terms": "Terms",
+    "cookies": "Cookies",
+    "dmca": "Copyright",
+    "myData": "My data"
   },
   "hero": {
     "title1": "Video from YouTube & TikTok",
-    "titleGreen": "in quality up to 8K",
-    "title2": "with no watermark ⚡",
-    "subtitle": "Paste a link from YouTube, TikTok, Instagram or 1000+ sites — we detect the platform in under 500ms and prepare up to 8K quality.",
+    "titleGreen": "in source quality (up to 8K)",
+    "title2": "in the source's quality",
+    "subtitle": "Paste a link from YouTube, TikTok, Instagram or other known platforms - detection in under 500ms, in the quality the source provides, with no account.",
     "placeholder": "Paste your video link here… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analyze link",
     "analyzing": "Analyzing…",
     "tryLabel": "Try",
-    "badge1": "No watermark",
-    "badge2": "Up to 8K",
-    "badge3": "100% safe",
+    "badge1": "Source quality",
+    "badge2": "Source quality",
+    "badge3": "No ads",
     "pasteTooltip": "Paste from clipboard",
     "voiceTooltip": "Voice search"
   },
   "preview": {
-    "readyTitle": "Video ready to download ✅",
-    "noWatermark": "Auto watermark removal",
+    "readyTitle": "Video ready to download",
+    "noWatermark": "Quality as provided by the source",
     "detectedIn": "Detected in",
     "quality": "Choose quality (AI suggests the best for you)",
     "format": "Choose format",
     "downloadBtn": "Download now",
-    "done": "Download complete! 🎉",
+    "done": "Download complete!",
     "newLink": "New link",
     "cancel": "Cancel",
     "preparing": "Downloading…",
@@ -45,7 +46,9 @@
   "stats": {
     "downloads": "downloads",
     "sites": "supported sites",
-    "rating": "user rating"
+    "rating": "user rating",
+    "features": "features",
+    "platforms": "known platforms"
   },
   "rating": {
     "title": "Rate us",
@@ -57,10 +60,10 @@
     "saving": "Saving your rating…"
   },
   "platforms": {
-    "title": "🌍 Works with all your favorite platforms"
+    "title": "Works with all your favorite platforms"
   },
   "how": {
-    "title": "⚙️ How it works — just 3 steps",
+    "title": "How it works — just 3 steps",
     "s1t": "Paste the link",
     "s1d": "Copy any video link and paste it above.",
     "s2t": "Pick quality & format",
@@ -69,17 +72,17 @@
     "s3d": "16-thread parallel downloads with auto-resume."
   },
   "features": {
-    "title": "🚀 30+ powerful features",
+    "title": "Practical video & audio features",
     "subtitle": "Everything you need for video & audio in one place — free."
   },
   "cta": {
     "title": "Ready to download?",
-    "subtitle": "No signup • No annoying limits • No watermark — try now."
+    "subtitle": "No signup - No ads - Direct download"
   },
   "faq": {
-    "title": "❓ FAQ",
-    "q1": "Is TikTok watermark removal free?",
-    "a1": "Yes, watermark removal is automatic and free for TikTok, Reels and Shorts.",
+    "title": "FAQ",
+    "q1": "Do you remove watermarks?",
+    "a1": "No. We download the quality and format the source provides; we do not remove watermarks.",
     "q2": "What is the max quality?",
     "a2": "Up to 8K (4320p) when the source provides it, plus 320kbps MP3 audio extraction.",
     "q3": "Can I download playlists?",
@@ -88,58 +91,65 @@
     "a4": "Only download content you own or are licensed to use. See Terms & DMCA. We respect copyright."
   },
   "footer": {
-    "tagline": "The world's smartest video downloader — fast, safe, no watermark.",
+    "tagline": "Fast, ad-free downloading - users are responsible for copyright.",
     "rights": "All rights reserved.",
     "product": "Product",
     "legal": "Legal",
-    "disclaimerTitle": "⚖️ Disclaimer",
-    "disclaimer": "This site is a utility tool, not a social network. Users must respect copyright & DMCA. We host no content.",
-    "company": "Company"
+    "disclaimerTitle": "Disclaimer",
+    "disclaimer": "This is a technical utility, not a social network. We keep temporary files and uploaded links for the periods in the privacy policy. Users must respect copyright.",
+    "company": "Company",
+    "developer": "Developed by Mohamed Suleiman"
+  },
+  "theme": {
+    "dark": "Dark",
+    "light": "Light",
+    "toDark": "Switch to dark mode",
+    "toLight": "Switch to light mode"
   },
   "seo": {
-    "homeTitle": "Vutlo — Smart video downloader from 1000+ sites, no watermark",
-    "homeDesc": "Paste any YouTube, TikTok or Instagram link and download up to 8K with no watermark. MP4, MP3, WEBM, GIF."
+    "homeTitle": "Vutlo - Smart downloader from known platforms",
+    "homeDesc": "Paste a video link and download in the quality the source offers. MP4, MP3, WEBM, GIF."
   },
   "download": {
-    "title": "⬇️ Download page",
+    "title": "Download page",
     "subtitle": "Paste the link, tweak advanced options, then download.",
-    "advTitle": "⚙️ Advanced options",
-    "pw": "🔑 Password-protected link",
+    "advTitle": "Advanced options",
+    "pw": "Password-protected link",
     "pwPh": "Password (optional)",
-    "trim": "✂️ Trim before download (optional)",
+    "trim": "Trim before download (optional)",
     "start": "Start (seconds)",
     "end": "End (seconds)",
-    "subs": "💬 Auto-merge subtitles",
-    "threads": "🧵 Parallel threads",
-    "live": "🔴 Live stream links supported",
-    "saved": "✅ Options saved — applied to your next download",
+    "subs": "Auto-merge subtitles",
+    "threads": "Parallel threads",
+    "live": "Live stream links supported",
+    "saved": "Options saved — applied to your next download",
     "trimHint": "In seconds — leave empty for the full video"
   },
   "history": {
-    "title": "🕘 Download history",
-    "subtitle": "Everything you downloaded — stored locally & synced to cloud.",
+    "title": "Download history",
+    "subtitle": "Everything you downloaded — stored locally in this browser only.",
     "empty": "Nothing yet — start from the homepage.",
-    "clear": "🗑️ Clear all",
+    "clear": "Clear all",
     "delete": "Delete",
     "open": "Open",
     "share": "Share",
     "qr": "QR",
-    "copied": "✅ Link copied!",
+    "copied": "Link copied!",
     "count": "downloads"
   },
   "playlist": {
-    "title": "📃 Playlist downloader",
+    "title": "Playlist downloader",
     "subtitle": "Paste a playlist or channel link — all videos queued at once.",
     "videos": "videos",
     "all": "Select all",
     "none": "Clear all"
   },
   "sched": {
-    "title": "⏰ Download scheduler",
+    "title": "Download scheduler",
     "subtitle": "Pick a time and we'll start automatically.",
     "when": "Run at",
-    "save": "Schedule ✅",
-    "ok": "✅ Scheduled successfully",
+    "save": "Schedule",
+    "ok": "Scheduled successfully",
     "empty": "No scheduled tasks."
   },
   "tools": {

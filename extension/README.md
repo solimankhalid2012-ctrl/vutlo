@@ -1,4 +1,4 @@
-# 🧩 Vutlo — Browser Extension (Manifest V3)
+#Vutlo — Browser Extension (Manifest V3)
 
 - يعمل على **Chrome / Edge / Firefox** (MV3).
 - الزر يقرأ رابط التبويب الحالي ويفتح `/download?url=…` (صفحة Download تلتقط `?url=` وتعبّئ الحقل تلقائياً).

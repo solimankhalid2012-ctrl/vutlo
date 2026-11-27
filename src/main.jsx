@@ -9,13 +9,22 @@ import { ThemeProvider } from "./context/ThemeContext.jsx";
 import { MotionProvider } from "./components/common/Reveal.jsx";
 import { installErrorReporting } from "./utils/errorReporter.js";
 import { installStaleTabGuard } from "./utils/buildStamp.js";
+import { hasOptionalConsent } from "./utils/consent.js";
+import { loadOptionalFonts } from "./utils/fonts.js";
 import "./styles/globals.css";
 import "./styles/themes.css";
 import "./styles/animations.css";
 import "./styles/rating.css";
-import "./styles/loginCard.css";
 
-installErrorReporting();
+// التقارير والخطوط اختيارية: لا تُفعَّل إلا بعد موافقة صريحة من شريط الكوكيز.
+const enableOptional = () => {
+  installErrorReporting();
+  loadOptionalFonts();
+};
+if (hasOptionalConsent()) enableOptional();
+window.addEventListener("vv-consent", (e) => {
+  if (e?.detail === "all") enableOptional();
+});
 // تحديث تلقائي إن كان التبويب قديماً (نشر نسخة جديدة والتّبويب مفتوح)
 installStaleTabGuard();
 

@@ -8,9 +8,8 @@ import { act } from "react";
 
 const ROUTES = [
   "/", "/ar", "/download", "/lab", "/history", "/features", "/about",
-  "/contact", "/privacy", "/terms", "/blog",
-  "/login", "/register", "/admin/login", "/admin/users",
-  "/admin/analytics", "/admin", "/blog/some-article-slug", "/no-such-page",
+  "/contact", "/privacy", "/terms", "/cookies", "/dmca", "/my-data", "/legal", "/blog",
+  "/admin/login", "/admin", "/blog/some-article-slug", "/no-such-page",
 ];
 
 const json = (data, ok = true, status = 200) => ({
@@ -22,9 +21,7 @@ const json = (data, ok = true, status = 200) => ({
 
 function mockFetch(url = "") {
   const u = String(url);
-  if (u.includes("/api/auth/me")) return json({ error: "غير مصرح" }, false, 401);
   if (u.includes("/api/posts")) return json({ slug: "some-article-slug", title: "مقال" });
-  if (u.includes("/api/history")) return json([]);
   return json({});
 }
 
@@ -81,7 +78,7 @@ afterAll(() => {
 beforeEach(() => {
   consoleErrors = [];
   unhandled = [];
-  // ⚠️ vite.config.js فيه restoreMocks: true، فيُعاد أي spy بعد أول
+  //vite.config.js فيه restoreMocks: true، فيُعاد أي spy بعد أول
   // اختبار. لو ركّبنا الـ spy في beforeAll فقط لكانت كل تأكيدات
   // console أدناه تمرّ دون أن ترصد شيئاً. نعيد التركيب هنا في كل مرة.
   globalThis.fetch = async (url) => mockFetch(url);

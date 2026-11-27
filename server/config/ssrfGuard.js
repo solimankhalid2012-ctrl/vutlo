@@ -16,9 +16,9 @@
 //  5) مخرج صريح لمن يحتاج روابط داخلية فعلاً: VUTLO_ALLOW_PRIVATE_URLS=1
 //     (غير مضبوط افتراضياً ⇒ محجوب دائماً).
 //
-// ⚠️ متبقٍّ (معروف ومنشور): مهما كان الاسم المدخل آمن، قد يردّ الخادم
-// المطلوب بـ302 نحو عنوان داخلي فيتبعه yt-dlp. سدّ هذا يتطلب عزل الشبكة
-// (netns/firewall) — حارس الإدخال هو المعيار في مشاريع downloader.
+//  6) yt-dlp يعمل عبر وكيل محلي (config/ssrfProxy.js) يُعيد التحقّق من كل
+//     عنوان CONNECT/طلب http قبل الاتصال، ويثبّت الاتصال على IP المُتحقَّق
+//     منه ⇒ يمنع 302 إلى الداخل وDNS rebinding بعد الفحص الأول.
 // ─────────────────────────────────────────────
 import dns from "node:dns/promises";
 
@@ -122,12 +122,13 @@ const lookupAll = (host) => dns.lookup(host, { all: true, verbatim: true });
 
 /**
  * البوابة الواحدة لروابط yt-dlp: تحقّق الشكل + الحماية من SSRF.
+ * تعيد العناوين المسموحة ليستخدمها الوكيل المحلي في تثبيت الاتصال (IP pinning).
  * @param {string} raw الرابط الخام من المستخدم
  * @param {(host: string) => Promise<{address: string}[]>} lookup حقّان قابل للحقن في الاختبارات
- * @returns {Promise<string>} الرابط كما هو إن أُجيز
+ * @returns {Promise<{url: string, host: string, addresses: string[]}>}
  * @throws {SsrfError} عند أي مخالفة (fail-closed)
  */
-export async function assertSafeHttpUrl(raw, lookup = lookupAll) {
+export async function assertSafeTarget(raw, lookup = lookupAll) {
   const u = String(raw || "").trim();
   if (!u) throw new SsrfError("رابط مفقود");
   if (u.length > 2048) throw new SsrfError("الرابط طويل جداً (الحد 2048 حرف)");
@@ -136,7 +137,10 @@ export async function assertSafeHttpUrl(raw, lookup = lookupAll) {
   try { parsed = new URL(u); } catch { throw new SsrfError("رابط غير صالح"); }
   if (!/^https?:$/.test(parsed.protocol)) throw new SsrfError("يدعم http/https فقط");
 
-  if (ALLOW_PRIVATE) return u; // مخرج صريح أدمني
+  if (ALLOW_PRIVATE) {
+    // المخرج الأدمني الصريح: لا نمنع، لكن نترك حلّ DNS للوكيل كما هو.
+    return { url: u, host: parsed.hostname, addresses: [] };
+  }
 
   const host = parsed.hostname;
   if (isBlockedHostname(host)) throw new SsrfError("نطاق داخلي ممنوع");
@@ -160,5 +164,10 @@ export async function assertSafeHttpUrl(raw, lookup = lookupAll) {
     const bad = addr.includes(":") ? isBlockedIPv6(addr) : isBlockedIPv4(addr);
     if (bad) throw new SsrfError("النطاق يشير إلى عنوان داخلي — ممنوع");
   }
-  return u;
+  return { url: u, host, addresses };
+}
+
+/** الواجهة القديمة: الرابط المقبول كما هو (تبقى متوافقة مع كل المتصلين). */
+export async function assertSafeHttpUrl(raw, lookup = lookupAll) {
+  return (await assertSafeTarget(raw, lookup)).url;
 }

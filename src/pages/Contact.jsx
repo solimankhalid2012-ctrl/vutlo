@@ -17,9 +17,9 @@ export default function Contact() {
     e.preventDefault(); setState("sending"); setMsg("");
     try {
       await postContact(f);
-      setState("done"); setMsg(ar ? "✅ وصلت رسالتك — نرد خلال 24 ساعة." : "✅ Message received — we reply within 24h.");
+      setState("done"); setMsg(ar ? "وصلت رسالتك — نرد خلال 24 ساعة." : "Message received — we reply within 24h.");
       setF({ name: "", email: "", message: "" });
-    } catch (err) { setState("error"); setMsg("⚠️ " + err.message); }
+    } catch (err) { setState("error"); setMsg("" + err.message); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -28,13 +28,13 @@ export default function Contact() {
       <Helmet><title>{ar ? "تواصل معنا" : "Contact"} — Vutlo</title></Helmet>
       <Header />
       <main className="mx-auto max-w-xl px-4 py-10">
-        <h1 className="text-3xl font-black">✉️ {ar ? "تواصل معنا 24/7" : "Contact us 24/7"}</h1>
+        <h1 className="text-3xl font-black">{ar ? "تواصل معنا 24/7" : "Contact us 24/7"}</h1>
         <form onSubmit={submit} className="card mt-6 space-y-2">
           <input value={f.name} onChange={set("name")} placeholder={ar ? "الاسم" : "Name"} className="input-smart" />
           <input value={f.email} onChange={set("email")} placeholder="Email" dir="ltr" className="input-smart text-left" />
           <textarea value={f.message} onChange={set("message")} placeholder={ar ? "رسالتك…" : "Your message…"} rows={5} className="input-smart" />
           {msg && <p className={`text-sm ${state === "done" ? "text-mint" : "text-red-300"}`}>{msg}</p>}
-          <button disabled={state === "sending"} className="btn-primary w-full">{state === "sending" ? "⏳…" : ar ? "إرسال" : "Send"}</button>
+          <button disabled={state === "sending"} className="btn-primary w-full">{state === "sending" ? "…" : ar ? "إرسال" : "Send"}</button>
         </form>
         <p className="mt-3 text-center text-xs text-white/40" dir="ltr">support@vutlo.com</p>
       </main>

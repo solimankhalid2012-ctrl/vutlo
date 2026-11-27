@@ -5,36 +5,37 @@
     "blog": "Blog",
     "download": "İndir",
     "history": "Geçmiş",
-    "login": "Giriş",
-    "register": "Kayıt ol",
     "about": "Hakkında",
     "contact": "İletişim",
     "privacy": "Gizlilik",
-    "terms": "Koşullar"
+    "terms": "Koşullar",
+    "cookies": "Çerezler",
+    "dmca": "Telif hakkı",
+    "myData": "Verilerim"
   },
   "hero": {
     "title1": "YouTube ve TikTok videoları",
-    "titleGreen": "8K'ye kadar kaliteyle",
-    "title2": "filigransız ⚡",
-    "subtitle": "YouTube, TikTok, Instagram veya 1000+ siteden bağlantı yapıştır — 500ms altında otomatik algılama, 8K'ye kadar kalite.",
+    "titleGreen": "kaynak kalitesiyle (8K'ye kadar)",
+    "title2": "kaynak kalitesinde",
+    "subtitle": "YouTube, TikTok, Instagram veya diğer bilinen platformlardan bir bağlantı yapıştırın - 500 ms'den kısa sürede algılama, kaynağın sunduğu kalitede, hesapsız.",
     "placeholder": "Video bağlantısını buraya yapıştır… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Bağlantıyı analiz et",
     "analyzing": "Analiz ediliyor…",
     "tryLabel": "Dene",
-    "badge1": "Filigran yok",
-    "badge2": "8K'ye kadar",
-    "badge3": "%100 güvenli",
+    "badge1": "Kaynak kalitesi",
+    "badge2": "Kaynak kalitesi",
+    "badge3": "Reklamsız",
     "pasteTooltip": "Panodan yapıştır",
     "voiceTooltip": "Sesli arama"
   },
   "preview": {
-    "readyTitle": "Video indirilmeye hazır ✅",
-    "noWatermark": "Otomatik filigran kaldırma",
+    "readyTitle": "Video indirilmeye hazır",
+    "noWatermark": "Kaynağın sunduğu kalite",
     "detectedIn": "Algılama süresi",
     "quality": "Kalite seç (YZ en iyisini önerir)",
     "format": "Biçim seç",
     "downloadBtn": "Şimdi indir",
-    "done": "İndirme tamamlandı! 🎉",
+    "done": "İndirme tamamlandı!",
     "newLink": "Yeni bağlantı",
     "cancel": "İptal",
     "preparing": "İndiriliyor…",
@@ -45,7 +46,9 @@
   "stats": {
     "downloads": "indirme",
     "sites": "desteklenen site",
-    "rating": "kullanıcı puanı"
+    "rating": "kullanıcı puanı",
+    "features": "özellik",
+    "platforms": "bilinen platform"
   },
   "rating": {
     "title": "Bizi puanlayın",
@@ -57,10 +60,10 @@
     "saving": "Puanınız kaydediliyor…"
   },
   "platforms": {
-    "title": "🌍 Favori platformlarının tümüyle çalışır"
+    "title": "Favori platformlarının tümüyle çalışır"
   },
   "how": {
-    "title": "⚙️ Nasıl çalışır — sadece 3 adım",
+    "title": "Nasıl çalışır — sadece 3 adım",
     "s1t": "Bağlantıyı yapıştır",
     "s1d": "Herhangi bir platformdan bağlantıyı kopyala ve yukarıya yapıştır.",
     "s2t": "Kalite ve biçim seç",
@@ -69,17 +72,17 @@
     "s3d": "Otomatik devam eden 16 paralel iş parçacığı."
   },
   "features": {
-    "title": "🚀 30'dan fazla güçlü özellik",
+    "title": "Pratik video ve ses özellikleri",
     "subtitle": "Video ve ses için her şey tek yerde — ücretsiz."
   },
   "cta": {
     "title": "İndirmeye hazır mısın?",
-    "subtitle": "Kayıt yok • Limit yok • Filigran yok — hemen dene."
+    "subtitle": "Kayıt yok - Reklam yok - Doğrudan indirme"
   },
   "faq": {
-    "title": "❓ Sık sorulan sorular",
-    "q1": "TikTok filigran kaldırma ücretsiz mi?",
-    "a1": "Evet, TikTok, Reels ve Shorts için otomatik ve ücretsiz.",
+    "title": "Sık sorulan sorular",
+    "q1": "Filigranları kaldırıyor musunuz?",
+    "a1": "Hayır. Kaynağın sunduğu kalite ve biçimi indiririz; filigran kaldırmayız.",
     "q2": "Maksimum kalite nedir?",
     "a2": "Kaynak destekliyorsa 8K'ye (4320p) kadar, artı 320kbps MP3 ses.",
     "q3": "Oynatma listesi indirebilir miyim?",
@@ -88,58 +91,65 @@
     "a4": "Yalnızca sahip olduğun veya lisanslı içerikleri indir. Şartlar ve DMCA'ya bak."
   },
   "footer": {
-    "tagline": "Dünyanın en akıllı video indiricisi — hızlı, güvenli, filigransız.",
+    "tagline": "Hızlı ve reklamsız indirme - telif hakkı kullanıcıya aittir.",
     "rights": "Tüm hakları saklıdır.",
     "product": "Ürün",
     "legal": "Yasal",
-    "disclaimerTitle": "⚖️ Uyarı",
-    "disclaimer": "Bu site bir yardımcı araçtır, sosyal ağ değildir. Telif hakkı ve DMCA'ya uy. İçerik barındırmıyoruz.",
-    "company": "Şirket"
+    "disclaimerTitle": "Uyarı",
+    "disclaimer": "Teknik bir araçtır, sosyal ağ değildir. Geçici dosyalar ve yüklenen bağlantılar gizlilik politikasındaki süreler boyunca saklanır.",
+    "company": "Şirket",
+    "developer": "Geliştiren: Mohamed Suleiman"
+  },
+  "theme": {
+    "dark": "Koyu",
+    "light": "Açık",
+    "toDark": "Koyu moda geç",
+    "toLight": "Açık moda geç"
   },
   "seo": {
-    "homeTitle": "Vutlo — 1000+ siteden akıllı indirici, filigransız",
-    "homeDesc": "YouTube, TikTok veya Instagram bağlantısı yapıştır ve 8K'ye kadar filigransız indir. MP4, MP3, WEBM, GIF."
+    "homeTitle": "Vutlo - Bilinen platformlardan indirme",
+    "homeDesc": "Bir video bağlantısı yapıştırın ve kaynağın sunduğu kalitede indirin."
   },
   "download": {
-    "title": "⬇️ İndirme sayfası",
+    "title": "İndirme sayfası",
     "subtitle": "Bağlantıyı yapıştır, seçenekleri ayarla ve indir.",
-    "advTitle": "⚙️ Gelişmiş seçenekler",
-    "pw": "🔑 Şifreli bağlantı",
+    "advTitle": "Gelişmiş seçenekler",
+    "pw": "Şifreli bağlantı",
     "pwPh": "Şifre (isteğe bağlı)",
-    "trim": "✂️ İndirmeden önce kırp (isteğe bağlı)",
+    "trim": "İndirmeden önce kırp (isteğe bağlı)",
     "start": "Başlangıç (saniye)",
     "end": "Bitiş (saniye)",
-    "subs": "💬 Altyazıyı otomatik birleştir",
-    "threads": "🧵 Paralel iş parçacığı",
-    "live": "🔴 Canlı yayın desteklenir",
-    "saved": "✅ Kaydedildi — sonraki indirmeye uygulanacak",
+    "subs": "Altyazıyı otomatik birleştir",
+    "threads": "Paralel iş parçacığı",
+    "live": "Canlı yayın desteklenir",
+    "saved": "Kaydedildi — sonraki indirmeye uygulanacak",
     "trimHint": "Saniye cinsinden — tamamı için boş bırakın"
   },
   "history": {
-    "title": "🕘 İndirme geçmişi",
-    "subtitle": "İndirdiğin her şey — yerel + bulut.",
+    "title": "İndirme geçmişi",
+    "subtitle": "İndirdiğin her şey — yalnızca bu tarayıcıda saklanır.",
     "empty": "Henüz bir şey yok — ana sayfadan başla.",
-    "clear": "🗑️ Tümünü temizle",
+    "clear": "Tümünü temizle",
     "delete": "Sil",
     "open": "Aç",
     "share": "Paylaş",
     "qr": "QR",
-    "copied": "✅ Bağlantı kopyalandı!",
+    "copied": "Bağlantı kopyalandı!",
     "count": "indirme"
   },
   "playlist": {
-    "title": "📃 Oynatma listesi indirici",
+    "title": "Oynatma listesi indirici",
     "subtitle": "Oynatma listesi veya kanal bağlantısı yapıştır — hepsi tek seferde.",
     "videos": "video",
     "all": "Tümünü seç",
     "none": "Tümünü kaldır"
   },
   "sched": {
-    "title": "⏰ İndirme zamanlayıcı",
+    "title": "İndirme zamanlayıcı",
     "subtitle": "Saat seç, otomatik başlatalım.",
     "when": "Çalışma zamanı",
-    "save": "Zamanla ✅",
-    "ok": "✅ Başarıyla zamanlandı",
+    "save": "Zamanla",
+    "ok": "Başarıyla zamanlandı",
     "empty": "Zamanlanmış görev yok."
   },
   "tools": {

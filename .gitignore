@@ -7,6 +7,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
 
 # قاعدة بيانات SQLite المحلية
 prisma/dev.db
@@ -35,3 +36,6 @@ logs/
 *.zip
 *.tar.gz
 *.tgz
+
+.vercel
+.env*

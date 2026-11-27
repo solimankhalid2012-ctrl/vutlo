@@ -6,8 +6,11 @@ import Footer from "../components/common/Footer.jsx";
 import { Reveal, Stagger, StaggerItem, CountUp, EASE } from "../components/common/Reveal.jsx";
 import LinkInput from "../components/downloader/LinkInput.jsx";
 import RatingWidget from "../components/common/RatingWidget.jsx";
+import PlatformIcon from "../components/ui/PlatformIcon.jsx";
+import FeatureIcon from "../components/ui/FeatureIcon.jsx";
 import useRating from "../hooks/useRating.js";
 import { useLang } from "../context/LangContext.jsx";
+import { PLATFORMS } from "../utils/detectors.js";
 // نفس مصدر Features — was a hardcoded Arabic list on a page that serves 10 languages
 import { liveFeatures } from "../data/features.js";
 
@@ -27,7 +30,7 @@ function Stat({ label, value, suffix = "", decimals = 0 }) {
   );
 }
 
-/** عدّاد بفاصلة عشرية (مثل 4.9★) */
+/** عدّاد بفاصلة عشرية (مثل 4.9) */
 function AnimatedDecimals({ to, decimals, suffix }) {
   const ref = React.useRef(null);
   const [n, setN] = React.useState(0);
@@ -55,28 +58,29 @@ function AnimatedDecimals({ to, decimals, suffix }) {
 /** الصفحة الرئيسية — تصميم أخضر/أسود مذهل + SEO + 30 ميزة */
 export default function Home() {
   const { t, lang } = useLang();
-  /* ⭐ عدد التقييمات الفعلي من الخادم — لا رقم 4.9 مزروع كما كان */
+  /*عدد التقييمات الفعلي من الخادم — لا رقم 4.9 مزروع كما كان */
   const { stats: rating } = useRating();
 
+  /* المعرّفات هي نفسها platform.id في محرك الكشف — شعار حقيقي لكل منصة */
   const platforms = [
-    { icon: "▶️", name: "YouTube" }, { icon: "🎵", name: "TikTok" },
-    { icon: "📸", name: "Instagram" }, { icon: "📘", name: "Facebook" },
-    { icon: "𝕏", name: "X / Twitter" }, { icon: "🎬", name: "Vimeo" },
-    { icon: "🎮", name: "Twitch" }, { icon: "🤖", name: "Reddit" },
-    { icon: "📌", name: "Pinterest" }, { icon: "👻", name: "Snapchat" },
-    { icon: "💼", name: "LinkedIn" }, { icon: "📺", name: "Dailymotion" },
-    { icon: "🎧", name: "SoundCloud" }, { icon: "🔗", name: "+1000 موقع" },
+    { id: "youtube", name: "YouTube" }, { id: "tiktok", name: "TikTok" },
+    { id: "instagram", name: "Instagram" }, { id: "facebook", name: "Facebook" },
+    { id: "x", name: "X / Twitter" }, { id: "vimeo", name: "Vimeo" },
+    { id: "twitch", name: "Twitch" }, { id: "reddit", name: "Reddit" },
+    { id: "pinterest", name: "Pinterest" }, { id: "snapchat", name: "Snapchat" },
+    { id: "linkedin", name: "LinkedIn" }, { id: "dailymotion", name: "Dailymotion" },
+    { id: "soundcloud", name: "SoundCloud" }, { id: "generic", name: lang === "ar" ? "رابط عام" : "Generic link" },
   ];
 
-  // ⚠️ كانت قائمة عربية مكتوبة داخل الصفحة التي تقدّم 10 لغات ⇒ الزائر
+  //كانت قائمة عربية مكتوبة داخل الصفحة التي تقدّم 10 لغات ⇒ الزائر
   // الإنجليزي يرى نصاً عربياً، وكانت تعلن ميزات غير منفَّذة (مساعد AI).
   // الآن: نفس مصدر صفحة Features، و"المتاح فقط" (بدون "قريباً").
   const features = liveFeatures(lang).slice(0, 12);
 
   const steps = [
-    ["1️⃣", t("how.s1t"), t("how.s1d")],
-    ["2️⃣", t("how.s2t"), t("how.s2d")],
-    ["3️⃣", t("how.s3t"), t("how.s3d")],
+    ["1", t("how.s1t"), t("how.s1d")],
+    ["2", t("how.s2t"), t("how.s2d")],
+    ["3", t("how.s3t"), t("how.s3d")],
   ];
 
   const faqs = [
@@ -103,7 +107,7 @@ export default function Home() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: EASE }}
           >
-            <span className="chip-gold !text-sm">⚡ Smart Link Recognition Engine · &lt;500ms</span>
+            <span className="chip-gold !text-sm">Smart Link Recognition Engine · &lt;500ms</span>
             <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-black leading-tight sm:text-6xl">
               {t("hero.title1")} <span className="bg-gradient-to-l from-emerald to-mint bg-clip-text text-transparent">{t("hero.titleGreen")}</span>
               <br />{t("hero.title2")}
@@ -120,16 +124,17 @@ export default function Home() {
           >
             <LinkInput />
             <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs text-white/50">
-              <span className="chip">✅ {t("hero.badge1")}</span>
-              <span className="chip">⚡ {t("hero.badge2")}</span>
-              <span className="chip">🔒 {t("hero.badge3")}</span>
+              <span className="chip">{t("hero.badge1")}</span>
+              <span className="chip">{t("hero.badge2")}</span>
+              <span className="chip">{t("hero.badge3")}</span>
             </div>
           </motion.div>
 
           {/* إحصائيات */}
           <Stagger className="mx-auto mt-10 grid max-w-3xl grid-cols-3 gap-3" step={0.07}>
-            <Stat label={t("stats.downloads")} value={48} suffix="M+" />
-            <Stat label={t("stats.sites")} value={1000} suffix="+" />
+            {/* أرقام حقيقية من الكود: لا أرقام تسويقية غير مدعومة */}
+            <Stat label={t("stats.features")} value={liveFeatures(lang).length} />
+            <Stat label={t("stats.platforms")} value={PLATFORMS.length} />
             <Stat label={t("stats.rating")} value={rating?.count ?? 0} />
           </Stagger>
         </section>
@@ -142,7 +147,9 @@ export default function Home() {
           <Stagger className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7" step={0.035} amount={0.1}>
             {platforms.map((p) => (
               <StaggerItem key={p.name} y={8} className="card !p-3 text-center transition-all hover:border-emerald/50 hover:shadow-glow">
-                <div className="text-2xl">{p.icon}</div>
+                <div className="flex h-8 items-center justify-center">
+                  <PlatformIcon id={p.id} size={30} />
+                </div>
                 <div className="mt-1 text-xs font-bold">{p.name}</div>
               </StaggerItem>
             ))}
@@ -180,7 +187,7 @@ export default function Home() {
                 whileHover={{ y: -3 }}
                 className="card h-full"
               >
-                <div className="text-3xl">{icon}</div>
+                <div className="text-emerald"><FeatureIcon id={icon} size={30} /></div>
                 <h3 className="mt-2 font-black">{title}</h3>
                 <p className="mt-1 text-sm text-white/55">{desc}</p>
               </motion.div>
@@ -188,13 +195,13 @@ export default function Home() {
           </Stagger>
         </section>
 
-        {/* ── ⭐ تقييم المستخدمين (عدّاد حيّ + نجوم التصويت) ── */}
+        {/* ──تقييم المستخدمين (عدّاد حيّ + نجوم التصويت) ── */}
         <RatingWidget />
 
         {/* ── CTA ── */}
         <Reveal>
           <section className="card my-10 !border-emerald/30 bg-card-gradient p-8 text-center">
-            <h2 className="text-2xl font-black">🚀 {t("cta.title")}</h2>
+            <h2 className="text-2xl font-black">{t("cta.title")}</h2>
             <p className="mt-2 text-sm text-white/60">{t("cta.subtitle")}</p>
             <div className="mx-auto mt-5 max-w-2xl"><LinkInput compact /></div>
           </section>
@@ -216,7 +223,7 @@ export default function Home() {
 
         {/* Breadcrumbs SEO */}
         <nav className="pb-6 text-xs text-white/35" aria-label="breadcrumb">
-          🏠 {t("nav.home")} / ⬇️ {t("nav.download")} / ✨ {t("nav.features")}
+         {t("nav.home")} /{t("nav.download")} /{t("nav.features")}
         </nav>
       </main>
       <Footer />

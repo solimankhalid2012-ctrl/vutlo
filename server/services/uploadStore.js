@@ -1,39 +1,40 @@
 // ─────────────────────────────────────────────
-// services/uploadStore.js — تخزين الملفات المرفوعة برابط دائم
+// services/uploadStore.js — تخزين الملفات المرفوعة برابط مؤقت (7 أيام)
 //
 // لماذا هذا الملف؟ الرفع يحتاج ثلاث صفات لا يوفّرها مجلد التحميلات:
-//   1) رابط ثابت لا تنتهي صلاحيته (مهمة التحميل تُحذف بعد ساعات)؛
+//   1) رابط ثابت لمدة UPLOAD_TTL_HOURS (مهمة التحميل تُحذف بعد ساعات)؛
 //   2) اسم قرص لا يُشتق من اسم المستخدم إطلاقاً (لا path traversal ولا
 //      تنفيذ عبر .htaccess وما شابه)؛
 //   3) بيانات وصفية (الاسم الأصلي، الحجم، تقرير المسح) تنجو من إعادة التشغيل.
 //
 // Location: downloads/uploads/ داخل مجلد التحميلات. منظّف الاستبقاء
 // (retention.js) يمرّ على الملفات في المستوى الأعلى فقط وباسم job_*
-// ويتخطّى المجلدات ⇒ لا يمسّ ما هنا. ✅
+// ويتخطّى المجلدات ⇒ تنظيف الرفع يتم هنا عبر pruneExpiredUploads().
 // ─────────────────────────────────────────────
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { DOWNLOAD_DIR } from "./paths.js";
-import { safeName, extsOf, scan, canHost, serveMode } from "../../shared/fileScan.js";
+import { safeName, extsOf, scan, canHost } from "../../shared/fileScan.js";
 
-// ⚠️ مسار مطلق: res.sendFile في Express يرفض المسارات النسبية
-// (TypeError: path must be absolute) ⇒ كل رابط دائم كان 500 فعلياً.
+//مسار مطلق: res.sendFile في Express يرفض المسارات النسبية
+// (TypeError: path must be absolute) ⇒ كل رابط مؤقت كان 500 فعلياً.
 export const UPLOAD_DIR = path.resolve(DOWNLOAD_DIR, "uploads");
 
-/** سقوف الرفع: زائر / مسجَّل — قابلة للضبط بالبيئة */
+/** سقف واحد للجميع: لا حسابات ⇒ لا فرق بين زائر ومسجَّل.
+ *  `user` باقٍ كاسم توافقي للبيئة القديمة لكنه يساوي سقف الضيف. */
 const MB = 1048576;
 export const UPLOAD_LIMITS = {
-  guest: Math.max(1, Number(process.env.UPLOAD_MAX_MB_GUEST) || 50) * MB,
-  user: Math.max(1, Number(process.env.UPLOAD_MAX_MB_USER) || 200) * MB,
+  guest: Math.max(1, Number(process.env.UPLOAD_MAX_MB_GUEST || process.env.UPLOAD_MAX_MB_USER) || 50) * MB,
+  user: Math.max(1, Number(process.env.UPLOAD_MAX_MB_GUEST || process.env.UPLOAD_MAX_MB_USER) || 50) * MB,
 };
-/** الحدّ الأقصى الذي يسمح به محلل الجسم (الحدّ الأعلى دائماً) */
-export const UPLOAD_MAX_BYTES = UPLOAD_LIMITS.user;
+/** الحدّ الأقصى الذي يسمح به محلل الجسم */
+export const UPLOAD_MAX_BYTES = UPLOAD_LIMITS.guest;
 
 /** معرّف عام قصير: لا يُشتق من اسم الملف ولا من وقت الرفع (تفادي التخمين) */
 const newId = () => crypto.randomBytes(9).toString("base64url");
 
-/** 🛡️ معرّف صالح للاستخدام في مسار: alphanumerics فقط بطول محدود */
+/**معرّف صالح للاستخدام في مسار: alphanumerics فقط بطول محدود */
 export function isValidId(id) {
   return /^[A-Za-z0-9_-]{8,24}$/.test(String(id || ""));
 }
@@ -51,13 +52,48 @@ function diskExt(name, report) {
   return detected ? `.${detected}` : "";
 }
 
+//SEC-13: نوع الاستجابة يُشتق من توقيع الملف + خريطة امتدادات آمنة فقط.
+// ترويسة Content-Type التي يرسلها الرفاع لا تُخزَّن ولا تُعاد في رابط عام.
+const OCTET = "application/octet-stream";
+const MIME_BY_EXT = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["avif", "image/avif"],
+  ["bmp", "image/bmp"],
+  ["ico", "image/x-icon"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["mov", "video/quicktime"],
+  ["m4v", "video/x-m4v"],
+  ["mp3", "audio/mpeg"],
+  ["wav", "audio/wav"],
+  ["ogg", "audio/ogg"],
+  ["pdf", "application/pdf"],
+]);
+
+/** النوع الآمن للعرض: تطابق صارم بين التوقيع المكتشف والامتداد، وإلا تنزيل خام.
+ *  تعمل أيضاً على سجلات قديمة قد تحوي MIME مسموماً من رافع سابق. */
+export function safeServeMime(meta) {
+  const ext = String(meta?.ext || "").toLowerCase().replace(/^\./, "");
+  const fromExt = MIME_BY_EXT.get(ext) || null;
+  const detected = String(meta?.scan?.detected?.mime || "").toLowerCase();
+  if (detected) return detected === fromExt ? detected : OCTET;
+  return fromExt || OCTET;
+}
+
+/** هل يُسمح بعرض النوع inline؟ الصور/الفيديو/الصوت/PDF فقط. */
+const inlineMime = (mime) => mime !== OCTET;
+
 const metaPath = (id) => path.join(UPLOAD_DIR, `${id}.meta.json`);
 
 /**
  * فحص + حفظ. يرمي خطأً موسوماً بـ{ status, expose } عند الرفض.
  * @returns {{ id, name, url, size, mime, mode, scan }}
  */
-export function saveUpload({ name, bytes, contentType = "", userId = null } = {}) {
+export function saveUpload({ name, bytes, contentType: _contentType = "", userId = null } = {}) {
   ensureUploadDir();
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
   const clean = safeName(name);
@@ -66,7 +102,7 @@ export function saveUpload({ name, bytes, contentType = "", userId = null } = {}
 
   const report = scan({ name: clean, bytes: buf, size: buf.length });
 
-  // ⛔ خطير ⇒ لا يُكتب على القرص إطلاقاً (الامتداد الخطر أو المحتوى التنفيذي)
+  //خطير ⇒ لا يُكتب على القرص إطلاقاً (الامتداد الخطر أو المحتوى التنفيذي)
   const host = canHost(clean, report);
   if (!host.ok) throw blocked(host.reason, report, host.code || 415);
 
@@ -76,20 +112,23 @@ export function saveUpload({ name, bytes, contentType = "", userId = null } = {}
   // اسم القرص من المُعرّف + الامتداد فقط ⇒ لا حقن مسار مهما كان الاسم الأصلي
   fs.writeFileSync(target, buf, { mode: 0o644 });
 
+  const ext = diskExt(clean, report).replace(".", "");
   const meta = {
     id,
     file,
     name: clean,
-    ext: diskExt(clean, report).replace(".", ""),
+    ext,
     size: buf.length,
-    mime: report.detected.mime || contentType || "application/octet-stream",
+    // `_contentType` مُستَقبل للتوافق مع المتصلين القدامى لكنه مُهمَل عمداً:
+    // الثقة بالتوقيع المكتشف وحدها تمنع تحويل رابط مشاركة إلى HTML/JS.
+    mime: safeServeMime({ ext, scan: { detected: report.detected } }),
     userId,
     createdAt: new Date().toISOString(),
     scan: { score: report.score, verdict: report.verdict, detected: report.detected, reasons: report.reasons, language: report.language, agreement: report.agreement },
   };
   fs.writeFileSync(metaPath(id), JSON.stringify(meta, null, 2), "utf8");
 
-  return { id, name: clean, url: publicUrl(id), file, size: meta.size, mime: meta.mime, mode: serveMode(meta.ext), scan: meta.scan };
+  return { id, name: clean, url: publicUrl(id), file, size: meta.size, mime: meta.mime, mode: inlineMime(meta.mime) ? "inline" : "attachment", scan: meta.scan };
 }
 
 export const publicUrl = (id) => `/u/${id}`;
@@ -113,13 +152,17 @@ export function getUpload(id) {
   return { ...meta, full };
 }
 
-/** ⚠️ ترويسات العرض: nosniff إلزامي، والتخزين طويل لأن الرابط دائم. */
+/**ترويسات العرض: النوع من التوقيع لا من ترويسة الرفاع، ونطاق معزول
+ *  يمنع تنفيذ أي محتوى نشط حتى لو تسلّل إلى ملف مرفوع. */
 export function serveHeaders(meta) {
+  const mime = safeServeMime(meta);
   return {
-    "Content-Type": meta.mime || "application/octet-stream",
-    "Content-Disposition": `${serveMode(meta.ext) === "inline" ? "inline" : "attachment"}; filename="${asciiName(meta.name)}"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
+    "Content-Type": mime,
+    "Content-Disposition": `${inlineMime(mime) ? "inline" : "attachment"}; filename="${asciiName(meta.name)}"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Security-Policy": "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'",
+    // الرابط مؤقت بمدة UPLOAD_TTL_HOURS ⇒ لا نعلن أنّه غير قابل للتغيير
+    "Cache-Control": "private, max-age=3600",
   };
 }
 
@@ -137,6 +180,54 @@ export function saveGif({ name, bytes, sourceId = null } = {}) {
     fs.writeFileSync(metaPath(out.id), JSON.stringify(meta, null, 2), "utf8");
   } catch { /* البيانات الوصفية ثانوية: فشلها لا يُفشل العملية */ }
   return out;
+}
+
+/* ── حذف الاستبقاء وحق الحذف (GDPR) ─────────────────────────────────── */
+
+/** حذف ملف واحد وبياناته الوصفية. يُرجع عدد العناصر المحذوفة (0 أو 2). */
+export function deleteUpload(id) {
+  if (!isValidId(id)) return 0;
+  let meta;
+  try { meta = JSON.parse(fs.readFileSync(metaPath(id), "utf8")); } catch { return 0; }
+  let removed = 0;
+  if (meta?.file && meta.file === path.basename(meta.file)) {
+    try { fs.unlinkSync(path.join(UPLOAD_DIR, meta.file)); removed += 1; } catch { /* غير موجود */ }
+  }
+  try { fs.unlinkSync(metaPath(id)); removed += 1; } catch { /* غير موجود */ }
+  return removed;
+}
+
+/** حذف كل ملفات مستخدم عند طلب حذف الحساب. */
+export function deleteUploadsForUser(userId) {
+  if (!userId) return { removed: 0 };
+  ensureUploadDir();
+  let removed = 0;
+  for (const name of fs.readdirSync(UPLOAD_DIR)) {
+    if (!/^[A-Za-z0-9_-]{8,24}\.meta\.json$/.test(name)) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, name), "utf8"));
+      if (meta?.userId && meta.userId === userId) removed += deleteUpload(meta.id);
+    } catch { /* بيانات تالفة: نتخطّاها */ }
+  }
+  return { removed };
+}
+
+/** حذف الملفات المرفوعة التي تجاوزت مدة الاستبقاء المسموحة. */
+export function pruneExpiredUploads(now = Date.now(), ttlMs = 7 * 86400_000) {
+  ensureUploadDir();
+  let removed = 0;
+  let bytes = 0;
+  for (const name of fs.readdirSync(UPLOAD_DIR)) {
+    if (!/^[A-Za-z0-9_-]{8,24}\.meta\.json$/.test(name)) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, name), "utf8"));
+      const created = Date.parse(meta?.createdAt || "") || 0;
+      if (!created || now - created <= ttlMs) continue;
+      bytes += Number(meta.size) || 0;
+      removed += deleteUpload(meta.id);
+    } catch { /* بيانات تالفة: نتخطّاها */ }
+  }
+  return { removed, bytes };
 }
 
 /* ── أخطاء موسومة تُترجم إلى استجابات HTTP نظيفة ───────────────────── */

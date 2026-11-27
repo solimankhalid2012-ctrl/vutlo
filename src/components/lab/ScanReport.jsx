@@ -3,9 +3,9 @@ import { useLang } from "../../context/LangContext.jsx";
 
 /** ألوان ونصوص الحكم — مصدر واحد حتى لا تتناقض الأدوات الثلاث */
 const VERDICT_STYLE = {
-  safe: { ring: "#1db954", text: "#8fe3b8", icon: "✅" },
-  caution: { ring: "#f59e0b", text: "#fcd34d", icon: "⚠️" },
-  danger: { ring: "#ef4444", text: "#fca5a5", icon: "⛔" },
+  safe: { ring: "#1db954", text: "#8fe3b8", icon: "OK" },
+  caution: { ring: "#f59e0b", text: "#fcd34d", icon: "!" },
+  danger: { ring: "#ef4444", text: "#fca5a5", icon: "X" },
 };
 
 const fmtSize = (n) => {
@@ -43,7 +43,7 @@ export default function ScanReport({ report, compact = false }) {
           </div>
         </div>
         <div className="scan-meta">
-          <div><b>{ar ? "الصيغة الحقيقية" : "Real format"}</b><span>{label}{d.by === "magic" ? " ✓" : ""}</span></div>
+          <div><b>{ar ? "الصيغة الحقيقية" : "Real format"}</b><span>{label}{d.by === "magic" ? "" : ""}</span></div>
           <div><b>{ar ? "الامتداد" : "Extension"}</b><span>{report.ext ? "." + report.ext : "—"}</span></div>
           {report.language && <div><b>{ar ? "اللغة" : "Language"}</b><span>{report.language}</span></div>}
           {!compact && <div><b>{ar ? "الانتروبيا" : "Entropy"}</b><span>{Number(report.entropy || 0).toFixed(2)}</span></div>}

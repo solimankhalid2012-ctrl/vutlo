@@ -1,5 +1,5 @@
 /**
- * 🎞️ ميزة تحويل الفيديو إلى GIF — خيارات حقيقية تصل إلى الخادم
+ *ميزة تحويل الفيديو إلى GIF — خيارات حقيقية تصل إلى الخادم
  *
  *Bug-being-guarded: كل خيارات GIF في الواجهة كانت تُتجاهل — الخادم يحوّل
  * بقيم ثابتة ({start:0, duration:4, width:480}) ومهما غيّر المستخدم.
@@ -38,7 +38,7 @@ const btnByText = (t) => [...host.querySelectorAll("button")].find((b) => txt(b)
 // أزرار الخيارات الرقمية: مطابقة تماماً (وإلا طابق "320" البحث عن "20")
 const btnExact = (t) => [...host.querySelectorAll("button")].find((b) => txt(b) === t);
 
-describe("خيارات GIF 🎞️", () => {
+describe("خيارات GIF", () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(window.navigator, "language", { value: "ar", configurable: true });

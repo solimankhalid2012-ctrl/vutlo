@@ -9,13 +9,14 @@ import tr from "../locales/tr.json";
 import fa from "../locales/fa.json";
 import ur from "../locales/ur.json";
 import id from "../locales/id.json";
+import { consentChoice } from "../utils/consent.js";
 
 // i18n ديناميكي خفيف — 10 لغات كاملة + RTL تلقائي (ar/he/fa/ur)
 const DICTS = { ar, en, he, fr, es, de, tr, fa, ur, id };
 const RTL_LANGS = new Set(["ar", "he", "fa", "ur"]);
 const FALLBACK = "ar";
 
-/** ⚠️ قيمة محفوظة/ممرّرة عشوائية (vv-lang=xx) كانت تبقى كما هي ⇒
+/**قيمة محفوظة/ممرّرة عشوائية (vv-lang=xx) كانت تبقى كما هي ⇒
  *  ت(مفتاح) ترجع المفتاح نفسه وتظهر الواجهة بلغة غير معروفة.
  *  نقبل اللغات المتاحة فقط، وإلا نرجع للافتراضي. */
 const normalize = (l) => (Object.prototype.hasOwnProperty.call(DICTS, l) ? l : FALLBACK);
@@ -41,7 +42,10 @@ export function LangProvider({ children }) {
     document.documentElement.dir = isRTL ? "rtl" : "ltr";
     try {
       localStorage.setItem("vv-lang", lang);
-      document.cookie = `vv-lang=${lang}; path=/; max-age=31536000`;
+      // الكوكيز اختياري: لا يُكتب إلا إن وافق الزائر على التخزين غير الضروري.
+      if (consentChoice() === "all") {
+        document.cookie = `vv-lang=${lang}; path=/; max-age=31536000`;
+      }
     } catch {}
   }, [lang, isRTL]);
 

@@ -1,0 +1,17 @@
+# محظور نهائياً: أي أسرار أو مثال إنتاج أو رابط محلي
+.env
+.env.*
+deploy/.env.production.example
+
+# بيانات محلية/إعدادات CLI لا تُرفع
+.vercel
+node_modules
+dist
+downloads
+prisma/*.db
+*.log
+
+# توثيق واختبارات لا يحتاجها بناء الواجهة
+AUDIT_REPORT
+PHASE_2_REPORT
+tests

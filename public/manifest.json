@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#0A0E0A",
   "theme_color": "#0A0E0A",
-  "description": "Download from 1000+ sites up to 8K with no watermark.",
+  "description": "Download from known platforms and yt-dlp supported URLs in the quality the source provides.",
   "lang": "ar",
   "dir": "rtl",
   "categories": ["multimedia", "utilities"],

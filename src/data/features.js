@@ -1,15 +1,16 @@
 /**
  * قائمة الميزات — مصدر واحد تستهلكه صفحتا Home و Features.
  *
- * ⚠️ سبب وجود الملف: كانت كل صفحة تحتفظ بنسختها، فظهرت ادعاءات
+ *سبب وجود الملف: كانت كل صفحة تحتفظ بنسختها، فظهرت ادعاءات
  * غير منفَّذة (مساعد AI، تطبيق PWA) بلغة واحدة فقط، بينما تعلن
  * الأخرى غيرها. الآن أي تصحيح هنا يسري على الصفحتين معاً.
  *
- * الشكل: [أيقونة, عنوان, وصف, قيد التطوير؟]
+ * الشكل: [معرّف الأيقونة, عنوان, وصف, قيد التطوير؟]
+ *   معرّف الأيقونة يطابق مفتاحاً في src/components/ui/FeatureIcon.jsx
  *   قيد التطوير = 1 ⇒ تُعرض بشارة "قريباً" ولا تُحسب في "متاح الآن".
  * قاعدة الصدق: لا تُعلن ميزة كـ live إلا نفّذها الكود فعلاً.
  *
-* ⚠️ مراجعة 2026-10: نُقلت ستّ ميزات من "متاح الآن" إلى "قريباً" بعد تدقيق
+ *مراجعة 2026-10: نُقلت ستّ ميزات من "متاح الآن" إلى "قريباً" بعد تدقيق
  * الكود لا الوصف:
  *   - بدون علامة مائية: لا كود يضمنها؛ شارة supportsNoWatermark ثابتة وتُدرج X
  *     الذي لا تُزال علامته أصلاً.
@@ -27,62 +28,62 @@
  */
 export const FEATURES = {
   ar: [
-    ["🚫", "بدون علامة مائية", "TikTok وReels وShorts بجودة أصلية", 1],
-    ["🎧", "MP3 بجودة 320kbps", "استخراج الصوت بنقرة واحدة", 0],
-    ["📃", "قوائم التشغيل", "تحميل Playlist كاملة بضغطة واحدة", 0],
-    ["📡", "تحميل القنوات", "أرشفة قناة كاملة عبر Playlist", 1],
-    ["✂️", "قص قبل التحميل", "Trim & Download لأي مقطع", 0],
-    ["💬", "دمج الترجمة", "دمج ملفات الترجمة في الفيديو", 0],
-    ["🎞️", "تحويل إلى GIF", "وقت البدء والمدة والعرض والإطارات والسرعة والتكرار", 0],
-    ["🗜️", "ضغط الفيديو", "تصغير الحجم بدون فقدان ملحوظ", 0],
-    ["🔄", "تحويل الصيغ", "MP4 ↔ MKV ↔ WEBM ↔ AVI", 1],
-    ["🧵", "16 خيط متوازٍ", "أقصى سرعة عبر تنزيل متوازٍ", 0],
-    ["⏸️", "استئناف التحميل", "متابعة الملف الناقص بعد الانقطاع", 0],
-    ["📁", "مدير تحميلات", "تتبّع حي لكل مهمة", 1],
-    ["☁️", "سجل محفوظ", "محلياً، وسحابياً إذا سجّلت الدخول", 0],
-    ["🔗", "مشاركة الرابط", "أرسل رابط الفيديو من جهازك", 0],
-    ["📱", "رمز QR", "صورة رمز لكل فيديو محمَّل", 1],
-    ["🌙", "ليلي / نهاري", "اختر الوضعين يدوياً", 0],
-    ["🔑", "روابط محمية", "دعم كلمة سر الفيديو", 0],
-    ["⏰", "جدولة التحميلات", "نفّذ التحميل في وقت لاحق", 0],
-    ["🧑‍💻", "API عام", "REST موثّق للمطورين", 0],
-    ["✈️", "بوت Telegram", "حمّل من داخل المحادثة", 1],
-    ["🌍", "10 لغات", "ترجمة كاملة + RTL", 0],
-    ["📲", "تطبيق PWA", "تثبيت الموقع كتطبيق", 1],
-    ["🤖", "مساعد AI", "اقتراح أفضل جودة لجهازك", 1],
-    ["🔔", "تنبيهات فورية", "إشعار عند اكتمال التحميل", 1],
-    ["🏆", "نقاط ومكافآت", "للمستخدمين النشطين", 1],
-    ["💬", "بوت WhatsApp", "تحميل عبر واتساب", 1],
-    ["🕵️", "أرشيف ذكي", "نسخ احتياطية للروابط", 1],
+    ["no-watermark", "بدون علامة مائية", "TikTok وReels وShorts بجودة أصلية", 1],
+    ["music", "MP3 بجودة 320kbps", "استخراج الصوت بنقرة واحدة", 0],
+    ["list", "قوائم التشغيل", "تحميل Playlist كاملة بضغطة واحدة", 0],
+    ["video", "تحميل القنوات", "أرشفة قناة كاملة عبر Playlist", 1],
+    ["scissors", "قص قبل التحميل", "Trim & Download لأي مقطع", 0],
+    ["captions", "دمج الترجمة", "دمج ملفات الترجمة في الفيديو", 0],
+    ["film", "تحويل إلى GIF", "وقت البدء والمدة والعرض والإطارات والسرعة والتكرار", 0],
+    ["compress", "ضغط الفيديو", "تصغير الحجم بدون فقدان ملحوظ", 0],
+    ["convert", "تحويل الصيغ", "MP4 ↔ MKV ↔ WEBM ↔ AVI", 1],
+    ["zap", "16 خيط متوازٍ", "أقصى سرعة عبر تنزيل متوازٍ", 0],
+    ["resume", "استئناف التحميل", "متابعة الملف الناقص بعد الانقطاع", 0],
+    ["manager", "مدير تحميلات", "تتبّع حي لكل مهمة", 1],
+    ["history", "سجل محفوظ", "محلياً في هذا المتصفح فقط", 0],
+    ["share", "مشاركة الرابط", "أرسل رابط الفيديو من جهازك", 0],
+    ["qr", "رمز QR", "صورة رمز لكل فيديو محمَّل", 1],
+    ["theme", "ليلي / نهاري", "اختر الوضعين يدوياً", 0],
+    ["lock", "روابط محمية", "دعم كلمة سر الفيديو", 0],
+    ["clock", "جدولة التحميلات", "نفّذ التحميل في وقت لاحق", 0],
+    ["code", "API عام", "REST موثّق للمطورين", 0],
+    ["message", "بوت Telegram", "حمّل من داخل المحادثة", 1],
+    ["globe", "10 لغات", "ترجمة كاملة + RTL", 0],
+    ["phone", "تطبيق PWA", "تثبيت الموقع كتطبيق", 1],
+    ["sparkles", "مساعد AI", "اقتراح أفضل جودة لجهازك", 1],
+    ["bell", "تنبيهات فورية", "إشعار عند اكتمال التحميل", 1],
+    ["gift", "نقاط ومكافآت", "للمستخدمين النشطين", 1],
+    ["chat", "بوت WhatsApp", "تحميل عبر واتساب", 1],
+    ["archive", "أرشيف ذكي", "نسخ احتياطية للروابط", 1],
   ],
   en: [
-    ["🚫", "No watermark", "TikTok, Reels & Shorts in original quality", 1],
-    ["🎧", "320kbps MP3", "One-click audio extraction", 0],
-    ["📃", "Playlists", "Whole playlist in one click", 0],
-    ["📡", "Channels", "Archive a full channel as a playlist", 1],
-    ["✂️", "Trim & download", "Cut any segment first", 0],
-    ["💬", "Subtitle merge", "Merge subtitle files into the video", 0],
-    ["🎞️", "GIF maker", "Start, duration, width, fps, speed & loop", 0],
-    ["🗜️", "Compressor", "Smaller size, same look", 0],
-    ["🔄", "Format convert", "MP4 ↔ MKV ↔ WEBM ↔ AVI", 1],
-    ["🧵", "16 threads", "Max-speed parallel fetch", 0],
-    ["⏸️", "Auto-resume", "Continue an incomplete file after drops", 0],
-    ["📁", "Download manager", "Live per-job tracking", 1],
-    ["☁️", "Saved history", "On this device, and in the cloud when signed in", 0],
-    ["🔗", "Share link", "Send the video link from your device", 0],
-    ["📱", "QR code", "A scannable image per downloaded video", 1],
-    ["🌙", "Dark / light", "Pick either theme, manually", 0],
-    ["🔑", "Password links", "Protected videos OK", 0],
-    ["⏰", "Scheduler", "Run downloads later", 0],
-    ["🧑‍💻", "Public API", "Documented REST for developers", 0],
-    ["✈️", "Telegram bot", "Download in-chat", 1],
-    ["🌍", "10 languages", "Full i18n + RTL", 0],
-    ["📲", "PWA app", "Install the site as an app", 1],
-    ["🤖", "AI assistant", "Suggests the best quality for your device", 1],
-    ["🔔", "Push alerts", "Notify on completion", 1],
-    ["🏆", "Points & rewards", "For active users", 1],
-    ["💬", "WhatsApp bot", "Download via chat", 1],
-    ["🕵️", "Smart archive", "Link backups", 1],
+    ["no-watermark", "No watermark", "TikTok, Reels & Shorts in original quality", 1],
+    ["music", "320kbps MP3", "One-click audio extraction", 0],
+    ["list", "Playlists", "Whole playlist in one click", 0],
+    ["video", "Channels", "Archive a full channel as a playlist", 1],
+    ["scissors", "Trim & download", "Cut any segment first", 0],
+    ["captions", "Subtitle merge", "Merge subtitle files into the video", 0],
+    ["film", "GIF maker", "Start, duration, width, fps, speed & loop", 0],
+    ["compress", "Compressor", "Smaller size, same look", 0],
+    ["convert", "Format convert", "MP4 ↔ MKV ↔ WEBM ↔ AVI", 1],
+    ["zap", "16 threads", "Max-speed parallel fetch", 0],
+    ["resume", "Auto-resume", "Continue an incomplete file after drops", 0],
+    ["manager", "Download manager", "Live per-job tracking", 1],
+    ["history", "Saved history", "On this device only — no account or cloud sync", 0],
+    ["share", "Share link", "Send the video link from your device", 0],
+    ["qr", "QR code", "A scannable image per downloaded video", 1],
+    ["theme", "Dark / light", "Pick either theme, manually", 0],
+    ["lock", "Password links", "Protected videos OK", 0],
+    ["clock", "Scheduler", "Run downloads later", 0],
+    ["code", "Public API", "Documented REST for developers", 0],
+    ["message", "Telegram bot", "Download in-chat", 1],
+    ["globe", "10 languages", "Full i18n + RTL", 0],
+    ["phone", "PWA app", "Install the site as an app", 1],
+    ["sparkles", "AI assistant", "Suggests the best quality for your device", 1],
+    ["bell", "Push alerts", "Notify on completion", 1],
+    ["gift", "Points & rewards", "For active users", 1],
+    ["chat", "WhatsApp bot", "Download via chat", 1],
+    ["archive", "Smart archive", "Link backups", 1],
   ],
 };
 

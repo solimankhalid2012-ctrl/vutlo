@@ -6,11 +6,12 @@
 #   3. قبل/بعد الإنشاء اضبط المتغيرات الموضحة أدناه من لوحة التحكم
 #      (Sync=false تعني بلا قيم افتراضية ضعيفة — تُملأ يدوياً).
 # المتغيرات الإلزامية (يوقف السيرفر نفسه إن غابت في الإنتاج):
-#   - JWT_SECRET       مفتاح 32+ حرف عشوائياً
-#   - ADMIN_PASS_HASH  هاش scrypt لكلمة مرور المشرف — توليده:
+#   - JWT_SECRET         مفتاح 32+ حرف عشوائياً
+#   - ADMIN_JWT_SECRET   سر مستقل لتوكن الأدمن (جمهور vutlo-admin) — لا يشارك JWT_SECRET
+#   - ADMIN_PASS_HASH    هاش scrypt لكلمة مرور المشرف — توليده:
 #       node -e "const c=require('crypto');const s=c.randomBytes(16);const k=c.scryptSync('ما-PASSWORD',s,64,{N:16384,r:8,p:1,maxmem:67108864});console.log(['scrypt',16384,8,1,s.toString('base64url'),k.toString('base64url')].join('$'))"
-# بعض البيانات (المستخدمون/الملفات) على قرص الحاوية المؤقت — تُفقد عند
-# إعادة النشر. للثبات احترفياً: ربط قرص دائم (Persistent Disk) عبر DOWNLOAD_DIR.
+#   - DATABASE_URL       قاعدة بيانات دائمة (SQLite ملف أو PostgreSQL) — لا وضع ذاكرة في الإنتاج
+# الملفات المُحمّلة تبقى على قرص الحاوية المؤقت ما لم يُربط قرص دائم عبر DOWNLOAD_DIR.
 # ─────────────────────────────────────────────
 services:
   - type: web
@@ -29,13 +30,15 @@ services:
         value: "1"
       - key: JWT_SECRET
         sync: false
+      - key: ADMIN_JWT_SECRET
+        sync: false
       - key: ADMIN_PASS_HASH
         sync: false
       # اختياري — رابط الموقع الكامل بعد الإنشاء (للواجهة/CORS الصريحة)
       - key: CLIENT_URL
-        value: https://vutlo.onrender.com
+        value: https://vutlo.vercel.app,https://vutlo.onrender.com
       - key: VITE_SITE_URL
-        value: https://vutlo.onrender.com
+        value: https://vutlo.vercel.app
       # اتركها فارغة دائماً (منع SSRF). الـ"1" مخرج للأنظمة التي تريد
       # التحميل من شبكتها الداخلية عمداً فقط.
       - key: VUTLO_ALLOW_PRIVATE_URLS

@@ -21,7 +21,7 @@ import { join } from "node:path";
 const ORIGIN = process.env.ORIGIN || "http://localhost:4001";
 const ROUTES = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : ["/", "/features", "/download", "/history", "/login", "/register", "/blog", "/about", "/contact"];
+  : ["/", "/features", "/download", "/history", "/lab", "/my-data", "/privacy", "/blog", "/about", "/contact"];
 const SETTLE_MS = Number(process.env.SETTLE_MS || 3500);
 
 const CANDIDATES = [

@@ -28,7 +28,7 @@ function applyTheme(theme) {
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(readStoredTheme);
 
-  // ⚠️ useLayoutEffect لا useEffect: مع useEffect يظهر وميض — صفحة داكنة
+  //useLayoutEffect لا useEffect: مع useEffect يظهر وميض — صفحة داكنة
   // ثم تُقلب إلى النهاري بعد أول رسم.
   useLayoutEffect(() => { applyTheme(theme); }, [theme]);
 

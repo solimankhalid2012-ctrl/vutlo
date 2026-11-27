@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   detectPlatform,
   guessThumbnail,
-  supportsNoWatermark,
+  sourceQualityPlatform,
   suggestQuality,
   QUALITIES,
   FORMATS,
@@ -12,6 +12,7 @@ import { toolById, formatForTool, GIF_DEFAULT } from "../../utils/tools.js";
 import { useDownload } from "../../hooks/useDownload.js";
 import { useAdvOptions } from "../../hooks/useAdvOptions.js";
 import { useLang } from "../../context/LangContext.jsx";
+import PlatformIcon from "../ui/PlatformIcon.jsx";
 import { convertJob, compressJob, gifJob, fileUrl as absFileUrl, saveToDesktop } from "../../services/api.js";
 import { fmtBytes } from "../../utils/formatters.js";
 import ToolSwitcher from "./ToolSwitcher.jsx";
@@ -28,13 +29,13 @@ import PlaylistDownloader from "./PlaylistDownloader.jsx";
  * 2) يحلل الرابط → معاينة
  * 3) يختار الجودة/الصيغة → يحمّل (مع كل الخيارات المتقدمة في لوحة واحدة)
  *
- * ⚠️ كان هنا حاجب خطة (Free ≤1080p والباقي Pro) ⇒ قفل جودات ورسائل ترقية
+ *كان هنا حاجب خطة (Free ≤1080p والباقي Pro) ⇒ قفل جودات ورسائل ترقية
  * و صفحة أسعار. أُزيل نظام الدفع بالكامل: كل الجودات متاحة للجميع، ويبقى
  * عمود plan في القاعدة (يمكن منحه من لوحة الأدمن) دون أي أثر على الحدود.
  */
 export default function LinkInput({ compact = false, initialUrl = "" }) {
   const { t, lang } = useLang();
-  /* ⭐ تصويت ما بعد التحميل يذهب للخادم أيضاً (نفس المتجر → يتحدّث عدّاد الصفحة) */
+  /*تصويت ما بعد التحميل يذهب للخادم أيضاً (نفس المتجر → يتحدّث عدّاد الصفحة) */
   const { vote } = useRating();
   const [rateErr, setRateErr] = useState("");
   /* قد توجد نسختان من LinkInput في الصفحة (الهيرو + الدعوة) ⇒ معرّف فريد
@@ -73,7 +74,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
     if (active.formats && !active.formats.includes(format)) setFormat(active.formats[0]);
   }, [tool]);
 
-  // 🔍 Instant platform detection while typing
+  //Instant platform detection while typing
   useEffect(() => {
     if (!url.trim()) { setDetected(null); return; }
     const id = setTimeout(() => setDetected(detectPlatform(url)), 80);
@@ -87,23 +88,23 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
     return null;
   }, [info, detected, url]);
 
-  const noWatermark = detected?.platform ? supportsNoWatermark(detected.platform.id) : false;
+  const sourceQuality = detected?.platform ? sourceQualityPlatform(detected.platform.id) : false;
 
   const handleFetch = () => { if (url.trim() && !isBulk) fetchInfo(url.trim()); };
   const handleDownload = () => {
     if (!url.trim() || isBulk) return;
     setToolMsg(null);
-    // ⚠️ كان هنا سقف 1080p للخطة المجانية ⇒ أُزيل مع نظام الدفع
+    //كان هنا سقف 1080p للخطة المجانية ⇒ أُزيل مع نظام الدفع
     download(url.trim(), {
       quality,
       format: formatForTool(tool, format),
       extra: adv,
-      // 🎞️ خيارات GIF تُرسل مع الطلب (الخادم يقصّها) — بلا هذا كانت تُتجاهل
+      //خيارات GIF تُرسل مع الطلب (الخادم يقصّها) — بلا هذا كانت تُتجاهل
       gif: toolById(tool).gifOptions ? { ...gifOpts } : undefined,
     });
   };
 
-  /** 🔧 أدوات ما بعد التحميل: MP3 / ضغط / GIF */
+  /**أدوات ما بعد التحميل: MP3 / ضغط / GIF */
   const runTool = async (kind) => {
     if (!job?.jobId) return;
     setToolBusy(kind); setToolMsg(null);
@@ -111,9 +112,9 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
       const r = kind === "mp3" ? await convertJob(job.jobId, "mp3")
         : kind === "zip" ? await compressJob(job.jobId, 28)
           : await gifJob(job.jobId, { ...gifOpts });
-      setToolMsg({ label: kind === "mp3" ? "🎧 MP3 جاهز" : kind === "zip" ? "🗜️ النسخة المضغوطة جاهزة" : "🎞️ GIF جاهز", ...r });
+      setToolMsg({ label: kind === "mp3" ? "MP3 جاهز" : kind === "zip" ? "النسخة المضغوطة جاهزة" : "GIF جاهز", ...r });
     } catch (e) {
-      setToolMsg({ label: "⚠️ " + (e.message || "فشلت الأداة"), error: true });
+      setToolMsg({ label: "" + (e.message || "فشلت الأداة"), error: true });
     } finally { setToolBusy(""); }
   };
 
@@ -123,7 +124,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
     if (compressAfterDone && status === "done" && job?.jobId && !toolBusy && !toolMsg) runTool("zip");
   }, [compressAfterDone, status, job?.jobId]);
 
-  /* ── 💾 الحفظ على سطح مكتب هذا الجهاز ──
+  /* ──الحفظ على سطح مكتب هذا الجهاز ──
      التطبيق يعمل محلياً ⇒ نسخ الملف يتم عبر السيرفر (صلاحية قرص)، فيظهر الملف
      على سطح المكتب مباشرة بلا نافذة "حفظ باسم". الملف المحفوظ = تنزيله، أو
      ناتج أداة (MP3/GIF/ضغط) إن وُجد، والخيار الأحدث أولاً. */
@@ -171,7 +172,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
             <div className="relative flex-1 min-w-0">
               <div className="absolute inset-0 bg-gradient-to-r from-emerald/20 via-transparent to-mint/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[22px]" />
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-white/50">
-                🔗
+
               </span>
               <input
                 ref={inputRef}
@@ -195,10 +196,10 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                     className="absolute right-3 top-1/2 -translate-y-1/2 badge badge-emerald"
                     style={{ borderColor: detected.platform.color + "66" }}
                   >
-                    {/* ⚠️ الاسم + الزمن كانا يغطيان النص المكتوب على الجوال
+                    {/*الاسم + الزمن كانا يغطيان النص المكتوب على الجوال
                         (الشارة تتجاوز المساحة المحجوزة pr-12 عند الوضوح الضيق)
                         ⇒ على <640 نعرض الأيقونة فقط وتظل الكتابة ظاهرة. */}
-                    <span className="text-xl">{detected.platform.icon}</span>
+                    <PlatformIcon id={detected.platform.id} size={18} label={detected.platform.name} />
                     <span className="hidden sm:inline">{detected.platform.name}</span>
                     <span className="hidden sm:inline opacity-60 text-[10px]">· {detected.ms}ms</span>
                   </motion.span>
@@ -220,7 +221,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                     </>
                   ) : (
                     <>
-                      <span className="relative z-10">⚡</span>
+                      <span className="relative z-10"></span>
                       {t("hero.fetchBtn")}
                     </>
                   )}
@@ -240,7 +241,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
             >
               <span className="font-medium">{t("hero.tryLabel")}:</span>
               {["YouTube", "TikTok", "Instagram", "X", "Facebook", "Reddit"].map((p) => (
-                // ⚠️ كان hover فقط بلا onClick ⇒ يبدو قابلاً للضغط فيحاول المستخدم الضغط
+                //كان hover فقط بلا onClick ⇒ يبدو قابلاً للضغط فيحاول المستخدم الضغط
                 // عليه مراراً بلا أي شيء يحدث. أزلنا التأثير التفاعلي.
                 <span
                   key={p}
@@ -293,7 +294,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-6xl">
-                    {detected?.platform?.icon || "🎬"}
+                    {detected?.platform?.icon || ""}
                   </div>
                 )}
                 {info?.duration && (
@@ -322,15 +323,13 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                   </h3>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {noWatermark && (
+                    {sourceQuality && (
                       <span className="badge badge-emerald flex items-center gap-1">
-                        <span className="text-lg">✨</span>
                         {t("preview.noWatermark")}
                       </span>
                     )}
                     {detected?.platform && (
                       <span className="badge badge-neutral flex items-center gap-1">
-                        <span className="text-lg">⚡</span>
                         {t("preview.detectedIn")} {detected.ms}ms
                       </span>
                     )}
@@ -354,7 +353,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                       <label className="block text-xs font-black text-white/60 mb-2">
                         {t("preview.quality")}
                       </label>
-{/* ⚠️ كانت motion.button + whileHover/whileTap: تحريك الزر أثناء
+{/*كانت motion.button + whileHover/whileTap: تحريك الزر أثناء
                           الضغط (scale) يجعل mousedown وmouseup يقعان على
                           عنصرين مختلفين ⇒ لا يُطلَق click ⇒ يجب ضغط الزر أكثر من
                           مرة. الآن زر عادي بلا transform وتغيير لوني فقط،
@@ -417,7 +416,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                     </div>
                   </div>
 
-                  {/* 🎞️ خيارات GIF الكاملة — تُرسل مع طلب التنزيل */}
+                  {/*خيارات GIF الكاملة — تُرسل مع طلب التنزيل */}
                   {active.gifOptions && (
                     <GifOptions value={gifOpts} onChange={setGifOpts} durationSec={info?.durationSec} compact={compact} />
                   )}
@@ -439,10 +438,10 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                           {Math.round(progress)}% — {job?.notice || (stage === "processing" ? (t("preview.processing") || "جارٍ الدمج/التحويل…") : (t("preview.preparing") || "جارٍ التحميل…"))}
                         </p>
                         <button onClick={cancel} className="btn-ghost !py-1.5 !px-3 text-xs !border-red-500/40 !text-red-300">
-                          ✕ {t("preview.cancel") || "إلغاء"}
+                         {t("preview.cancel") || "إلغاء"}
                         </button>
                       </div>
-                      {/* 🚀 بيانات حيّة من yt-dlp: الحجم/السرعة/المتبقّي — تظهر أن
+                      {/*بيانات حيّة من yt-dlp: الحجم/السرعة/المتبقّي — تظهر أن
                           التحميل ينساب فعلاً حتى لو كان الشريط يتحرك ببطء على ملف ضخم */}
                       {job?.progressInfo?.speed && (
                         <div className="flex items-center justify-between text-[10px] font-mono text-white/40" dir="ltr">
@@ -464,7 +463,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                           {t("preview.done")}
                         </span>
-                        {job?.size > 0 && <span className="text-xs text-white/45">💾 {fmtBytes(job.size)}</span>}
+                        {job?.size > 0 && <span className="text-xs text-white/45">{fmtBytes(job.size)}</span>}
                       </div>
 
                       {/* رابط الحفظ الحقيقي */}
@@ -490,27 +489,27 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                           disabled={deskBusy}
                           className="btn-ghost btn-primary-sm !text-xs"
                         >
-                          {deskBusy ? "⏳…" : "💾"} {ar ? "سطح المكتب" : "Desktop"}
+                          {deskBusy ? "…" : ""} {ar ? "سطح المكتب" : "Desktop"}
                         </button>
                       )}
 
-                      {/* 🔧 أدوات ما بعد التحميل — بديل سريع لكل أداة */}
+                      {/*أدوات ما بعد التحميل — بديل سريع لكل أداة */}
                       {job?.format !== "mp3" && !compressAfterDone && (
                         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-                          <span className="text-xs font-bold text-white/45">🔧 {t("preview.tools") || "أدوات"}:</span>
+                          <span className="text-xs font-bold text-white/45">{t("preview.tools") || "أدوات"}:</span>
                           <button onClick={() => runTool("mp3")} disabled={!!toolBusy} className="btn-ghost !px-3 !py-1.5 text-xs">
-                            {toolBusy === "mp3" ? "⏳…" : "🎧 MP3"}
+                            {toolBusy === "mp3" ? "…" : "MP3"}
                           </button>
                           <button onClick={() => runTool("zip")} disabled={!!toolBusy} className="btn-ghost !px-3 !py-1.5 text-xs">
-                            {toolBusy === "zip" ? "⏳…" : "🗜️ ضغط"}
+                            {toolBusy === "zip" ? "…" : "ضغط"}
                           </button>
                           <button onClick={() => runTool("gif")} disabled={!!toolBusy} className="btn-ghost !px-3 !py-1.5 text-xs">
-                            {toolBusy === "gif" ? "⏳…" : "🎞️ GIF"}
+                            {toolBusy === "gif" ? "…" : "GIF"}
                           </button>
                         </div>
                       )}
                       {compressAfterDone && toolBusy === "zip" && (
-                        <p className="text-xs text-mint">🗜️ {t("tools.compressing") || "جارٍ الضغط…"}</p>
+                        <p className="text-xs text-mint">{t("tools.compressing") || "جارٍ الضغط…"}</p>
                       )}
 
                       {toolMsg && (
@@ -518,13 +517,13 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                           <p className="text-xs text-red-300">{toolMsg.label}</p>
                         ) : (
                           <a href={absFileUrl(toolMsg.fileUrl)} download className="btn-ghost btn-primary-sm !text-xs">
-                            ⬇️ {toolMsg.label}{toolMsg.size > 0 && ` — ${fmtBytes(toolMsg.size)}`}
+                           {toolMsg.label}{toolMsg.size > 0 && ` — ${fmtBytes(toolMsg.size)}`}
                             {toolMsg.savedPct > 0 && ` (وفّرت ${toolMsg.savedPct}%)`}
                           </a>
                         )
                       )}
 
-                      {/* ⭐ نجوم التقييم — نفس النجوم، ويُرصد تصويتها في الخادم */}
+                      {/*نجوم التقييم — نفس النجوم، ويُرصد تصويتها في الخادم */}
                       <RatingStars className="mt-1" onChange={onRate} uid={starsUid} />
                       {rateErr && (
                         <p className="text-xs font-bold text-red-300" role="alert">{rateErr}</p>
@@ -533,7 +532,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                       <button onClick={reset} className="btn-ghost !py-2 text-xs">{t("preview.newLink")}</button>
                     </motion.div>
                   ) : (
-                    /* ⚠️ كان motion.button مع whileTap={{scale:0.98}}: التصغير
+                    /*كان motion.button مع whileTap={{scale:0.98}}: التصغير
                        أثناء الضغط يحرّك الزر تحت المؤشر فيضيع onclick ⇒ المستخدم
                        يضغط مرتين. زر عادي بلا transform. */
                     <button
@@ -558,7 +557,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
       {/* ── 4) الخيارات المتقدمة: قص + ترجمة + كلمة سر + خيوط (مشتركة) ── */}
       {!isBulk && !compact && <AdvancedOptions />}
 
-      {/* ── 💾 زر تحميل ثابت في الزاوية: الملف يظهر على سطح المكتب مباشرة ── */}
+      {/* ──زر تحميل ثابت في الزاوية: الملف يظهر على سطح المكتب مباشرة ── */}
       {!compact && !isBulk && desktopTarget && (
         <div className="fixed bottom-6 end-6 z-40 flex flex-col items-end gap-2">
           {deskMsg && (
@@ -570,7 +569,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                   : "border-red-500/40 bg-red-500/10 text-red-300"
               }`}
             >
-              {deskMsg.ok ? "✅ حُفظ على سطح المكتب: " : "⚠️ "}
+              {deskMsg.ok ? "حُفظ على سطح المكتب: " : ""}
               {deskMsg.text}
             </div>
           )}
@@ -582,7 +581,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
             className="btn-primary !px-4 !py-3 shadow-glow disabled:opacity-60"
           >
             <span className="flex items-center gap-2 text-sm font-black">
-              {deskBusy ? "⏳…" : "💾"} {ar ? "حفظ على سطح المكتب" : "Save to Desktop"}
+              {deskBusy ? "…" : ""} {ar ? "حفظ على سطح المكتب" : "Save to Desktop"}
             </span>
           </button>
         </div>

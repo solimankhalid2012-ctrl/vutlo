@@ -9,7 +9,7 @@ import "../../styles/rating-widget.css";
 const ZERO = { count: 0, average: 0, by: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
 
 /**
- * ⭐ RatingWidget — بطاقة التقييم في الصفحة الرئيسية.
+ *RatingWidget — بطاقة التقييم في الصفحة الرئيسية.
  *
  * رقم واحد من مصدر واحد: المتوسط والعدّاد يأتيان من الخادم (GET /api/rating)
  * ويتحدّثان لحظياً بعد أي تصويت هنا أو بعد التحميل في LinkInput — لا رقم
@@ -28,7 +28,7 @@ export default function RatingWidget() {
   return (
     <section className="py-10" aria-labelledby="rating-title">
       <Reveal>
-        <h2 id="rating-title" className="text-center text-2xl font-black">⭐ {t("rating.title")}</h2>
+        <h2 id="rating-title" className="text-center text-2xl font-black">{t("rating.title")}</h2>
         <p className="mt-2 text-center text-sm text-white/55">{t("rating.sub")}</p>
       </Reveal>
 
@@ -52,7 +52,7 @@ export default function RatingWidget() {
                 const pct = s.count ? Math.round((value / s.count) * 100) : 0;
                 return (
                   <div className="rating-card__bar" key={n}>
-                    <span className="rating-card__barStar">★</span>
+                    <span className="rating-card__barStar"></span>
                     <span className="rating-card__barNum">{n}</span>
                     <span className="rating-card__track">
                       <motion.span

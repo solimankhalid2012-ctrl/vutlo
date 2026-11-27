@@ -2,7 +2,7 @@ import React, { useId } from "react";
 
 /** Premium Logo — Video + Vault shield with animated glow */
 export function Logo({ size = 40, className = "", animated = false }) {
-  // ⚠️ كان id="logoGrad" ثابتاً والشعار مكرّر (ترويسة + تذييل + Favicon)
+  //كان id="logoGrad" ثابتاً والشعار مكرّر (ترويسة + تذييل + Favicon)
   // ⇒ متصفّحات Chrome/Edge تربط كل copy بالمعرّف الأول ⇒ التدرّج يظهر في
   // نسخة واحدة فقط. useId يعطي معرّفاً فريداً لكل نسخة.
   const gradId = `logoGrad-${useId()}`;

@@ -125,3 +125,75 @@
 :root[data-theme="light"] .scan-report { background: rgba(255, 255, 255, 0.9); border-color: rgba(10, 14, 10, 0.1); }
 :root[data-theme="light"] .dropzone { background: rgba(15, 122, 60, 0.05); border-color: rgba(15, 122, 60, 0.35); }
 :root[data-theme="light"] .scan-bar { background: rgba(10, 14, 10, 0.08); }
+
+/* ── مبدّل الوضع الليلي/النهاري ─────────────────────────────
+   مسار زجاجي، مقبض منزلق، وأيقونتا شمس/قمر SVG.
+  كل المواضع منطقية (inline) فتنعكس تلقائياً في RTL. */
+.theme-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  inline-size: 72px;
+  block-size: 36px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(13, 190, 104, 0.28);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform .2s ease, border-color .25s ease, box-shadow .25s ease, background .35s ease;
+}
+.theme-toggle:hover {
+  transform: translateY(-1px);
+  border-color: var(--emerald-light);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 22px var(--emerald-glow);
+}
+.theme-toggle:active { transform: scale(.95); }
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--emerald-light);
+  outline-offset: 3px;
+}
+.theme-toggle[data-state="light"] {
+  border-color: rgba(198, 155, 66, 0.5);
+  background: linear-gradient(135deg, rgba(228, 199, 122, 0.28), rgba(13, 190, 104, 0.10));
+}
+.theme-toggle__icon {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  pointer-events: none;
+  transition: opacity .3s ease, transform .3s ease;
+}
+.theme-toggle__icon--sun { inset-inline-start: 10px; color: var(--gold-light); }
+.theme-toggle__icon--moon { inset-inline-end: 10px; color: var(--mint-light); }
+.theme-toggle[data-state="dark"] .theme-toggle__icon--sun,
+.theme-toggle[data-state="light"] .theme-toggle__icon--moon { opacity: .85; }
+.theme-toggle[data-state="dark"] .theme-toggle__icon--moon,
+.theme-toggle[data-state="light"] .theme-toggle__icon--sun { opacity: 0; transform: translateY(-50%) scale(.6); }
+.theme-toggle__knob {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 999px;
+  color: var(--white);
+  background: linear-gradient(145deg, var(--emerald-light), var(--emerald-dark));
+  box-shadow: 0 3px 12px var(--emerald-glow);
+  pointer-events: none;
+  transition: inset-inline-start .42s cubic-bezier(.34, 1.56, .64, 1), transform .2s ease, background .35s ease, box-shadow .35s ease;
+}
+.theme-toggle[data-state="dark"] .theme-toggle__knob { inset-inline-start: calc(100% - 32px); }
+.theme-toggle[data-state="light"] .theme-toggle__knob {
+  background: linear-gradient(145deg, var(--gold-light), var(--gold-dark));
+  box-shadow: 0 3px 12px var(--gold-glow);
+}
+.theme-toggle:active .theme-toggle__knob { transform: scale(.86); }

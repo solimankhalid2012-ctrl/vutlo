@@ -48,7 +48,7 @@ function engineLabel(engine, ar) {
 }
 
 /**
- * 🔬 FileScanner — يفحص الملف بمحرك Python+C++ قبل رفعه.
+ *FileScanner — يفحص الملف بمحرك Python+C++ قبل رفعه.
  *
  * أول 256 كيلوبايت تُرسل إلى محرك الفحص على الخادم (Python يعمّقه بـ C++)
  * ولا تُخزَّن — وإن تعذّر الوصول للمحرك يفحص نفس البايتات محلياً فوراً.
@@ -102,7 +102,7 @@ export default function FileScanner() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current?.click(); }}
         data-testid="scan-drop"
       >
-        <div className="dz-icon" aria-hidden="true">🔬</div>
+        <div className="dz-icon" aria-hidden="true"></div>
         <div className="dz-title">
           {busy ? (ar ? "جارٍ الفحص…" : "Scanning…") : (ar ? "أفلت ملفاً هنا أو اضغط للاختيار" : "Drop a file here or click to choose")}
         </div>
@@ -120,11 +120,11 @@ export default function FileScanner() {
         />
       </div>
 
-      {error && <p className="mt-3 text-sm text-red-300">⚠️ {error}</p>}
+      {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
       {report && (
         <div className="mt-4">
           <div className="mb-2 text-xs opacity-70" data-testid="scan-engine">
-            🔭 {ar ? "محرك الفحص:" : "Scan engine:"} {engineLabel(report.engine, ar)}
+           {ar ? "محرك الفحص:" : "Scan engine:"} {engineLabel(report.engine, ar)}
           </div>
           <ScanReport report={report} />
         </div>

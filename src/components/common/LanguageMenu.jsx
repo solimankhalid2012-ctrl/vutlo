@@ -13,7 +13,7 @@ const Globe = () => (
 );
 
 /**
- * 🌐 LanguageMenu — قائمة لغات بلمسة تقنية بدل <select> أصيل.
+ *LanguageMenu — قائمة لغات بلمسة تقنية بدل <select> أصيل.
  *
  * لماذا ليست <select>؟ لا يمكن تنسيق عناصرها على الأنظمة/Linux، فبدت
  * foreign وتُقفل بخط النظام لا بالخط الموقع. كما لا تدعم فتحاً بالـEscape
@@ -99,7 +99,7 @@ export default function LanguageMenu({ variant = "solid", alignEnd = false }) {
                     <span className="lang-item-code">{l.code.toUpperCase()}</span>
                     <span className="lang-item-label">{l.label}</span>
                     {l.rtl && <span className="lang-item-rtl" title="RTL">⇄</span>}
-                    {active && <span className="lang-item-tick" aria-hidden="true">✓</span>}
+                    {active && <span className="lang-item-tick" aria-hidden="true"></span>}
                   </button>
                 );
               })}

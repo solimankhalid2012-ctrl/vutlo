@@ -1,5 +1,5 @@
 /**
- * 🗄️ مخزن الرفع الدائم — server/services/uploadStore.js
+ *مخزن الرفع الدائم — server/services/uploadStore.js
  *
  * نبني بايتات PNG/GIF/ELF حقيقية، ونوجّه UPLOAD_DIR إلى مجلد مؤقت
  * حتى لا يمسّ الاختبار downloads/uploads الحقيقي.
@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { once } from "node:events";
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "vv-upload-"));
 process.env.DOWNLOAD_DIR = TMP;
@@ -63,7 +64,7 @@ describe("الرفع البرمجي", () => {
   });
 
   it("المسار على القرص مطلق (res.sendFile يرفض النسبية)", () => {
-    // ⚠️ خطأ حقيقي: كان UPLOAD_DIR نسبياً ⇒ كل GET /u/:id يرمي 500
+    //خطأ حقيقي: كان UPLOAD_DIR نسبياً ⇒ كل GET /u/:id يرمي 500
     // ("path must be absolute") فتفشل الروابط الدائمة كلها بعد أول رفع.
     const out = store.saveUpload({ name: "abs.png", bytes: PNG });
     const rec = store.getUpload(out.id);
@@ -135,13 +136,15 @@ describe("قراءة الملفات", () => {
 });
 
 describe("ترويسات العرض", () => {
-  it("صورة ⇒ inline + nosniff + تخزين دائم", () => {
+  it("صورة ⇒ inline + nosniff + تخزين مؤقت (الرابط ينتهي)", () => {
     const out = store.saveUpload({ name: "صورة العيد.png", bytes: PNG });
     const h = store.serveHeaders(store.getUpload(out.id));
     expect(h["Content-Disposition"]).toMatch(/^inline;/);
     expect(h["Content-Disposition"]).toContain("filename*=UTF-8''");
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
-    expect(h["Cache-Control"]).toBe("public, max-age=31536000, immutable");
+    // الرابط مؤقت بـ UPLOAD_TTL_HOURS ⇒ لا يُعلَن كـ immutable
+    expect(h["Cache-Control"]).toBe("private, max-age=3600");
+    expect(h["Cache-Control"]).not.toContain("immutable");
   });
 
   it("أرشيف ⇒ attachment", () => {
@@ -154,6 +157,58 @@ describe("ترويسات العرض", () => {
     const out = store.saveUpload({ name: "صورة.png", bytes: PNG });
     const cd = store.serveHeaders(store.getUpload(out.id))["Content-Disposition"];
     expect(cd).toMatch(/filename="_+\.png"/);
+  });
+
+  //SEC-13: ترويسة الرفاع لا تتحوّل إلى Content-Type قابل للتنفيذ في /u/:id.
+  it("Content-Type معادٍ من الرفاع لا يُخزَّن ولا يُعاد في رابط عام", () => {
+    const htmlAsPng = bytes(Buffer.from("<script>alert(1)</script>"), rep(0x41, 600));
+    const out = store.saveUpload({ name: "avatar.png", bytes: htmlAsPng, contentType: "text/html" });
+    const rec = store.getUpload(out.id);
+    expect(out.mime).toBe("image/png");
+    expect(rec.mime).toBe("image/png");
+    const headers = store.serveHeaders(rec);
+    expect(headers["Content-Type"]).toBe("image/png");
+    expect(headers["Content-Type"]).not.toMatch(/html|javascript|xml|svg/i);
+    expect(headers["Content-Security-Policy"]).toContain("sandbox");
+  });
+
+  it("سجل قديم بـ MIME مسموم يُقدَّم كبايتات خام مع attachment", () => {
+    const poisoned = {
+      ext: "txt",
+      name: "note.txt",
+      mime: "text/html",
+      scan: { detected: { mime: null } },
+    };
+    const headers = store.serveHeaders(poisoned);
+    expect(headers["Content-Type"]).toBe("application/octet-stream");
+    expect(headers["Content-Disposition"]).toMatch(/^attachment;/);
+  });
+
+  it("سجل قديم بامتداد نشط يُرفض قبل إرسال أي ترويسات", async () => {
+    const express = (await import("express")).default;
+    const { uploadPublicRoutes } = await import("../server/routes/uploadRoutes.js");
+    const id = `poison${Date.now().toString(36)}`;
+    const payload = "<script>alert(1)</script>";
+    fs.writeFileSync(path.join(store.UPLOAD_DIR, `${id}.html`), payload);
+    fs.writeFileSync(path.join(store.UPLOAD_DIR, `${id}.meta.json`), JSON.stringify({
+      id, file: `${id}.html`, name: "x.html", ext: "html", size: payload.length,
+      mime: "text/html", scan: { detected: { mime: "text/html" } },
+    }));
+    const app = express();
+    app.use(uploadPublicRoutes);
+    const server = app.listen(0);
+    await once(server, "listening");
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/u/${id}`);
+      expect(res.status).toBe(415);
+      expect(String(res.headers.get("content-type"))).not.toContain("html");
+      expect(String(res.headers.get("content-security-policy") || "")).not.toContain("sandbox");
+      expect(await res.text()).not.toContain("<script>");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      fs.rmSync(path.join(store.UPLOAD_DIR, `${id}.html`), { force: true });
+      fs.rmSync(path.join(store.UPLOAD_DIR, `${id}.meta.json`), { force: true });
+    }
   });
 });
 
@@ -172,10 +227,10 @@ describe("أمان منظّف الاستبقاء", () => {
 });
 
 describe("السقوف", () => {
-  it("زائر 50MB وحساب 200MB افتراضياً (قابلة للضبط)", () => {
+  it("سقف واحد 50MB للضيوف (لا حسابات، قابل للضبط)", () => {
     expect(store.UPLOAD_LIMITS.guest).toBe(50 * 1048576);
-    expect(store.UPLOAD_LIMITS.user).toBe(200 * 1048576);
-    expect(store.UPLOAD_MAX_BYTES).toBe(store.UPLOAD_LIMITS.user);
+    expect(store.UPLOAD_LIMITS.user).toBe(50 * 1048576);
+    expect(store.UPLOAD_MAX_BYTES).toBe(store.UPLOAD_LIMITS.guest);
   });
 });
 

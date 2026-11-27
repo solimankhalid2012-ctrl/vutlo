@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 
-// 🎨 ألوان النظام كلها عبر متغيّرات CSS ⇒ الوضع النهاري يعمل بلا تكرار.
+//ألوان النظام كلها عبر متغيّرات CSS ⇒ الوضع النهاري يعمل بلا تكرار.
 //    القيم في globals.css (:root) وthemes.css ([data-theme="light"]).
 const token = (name) => `rgb(var(${name}) / <alpha-value>)`;
 
@@ -10,10 +10,10 @@ export default {
   theme: {
     extend: {
       colors: {
-        // ⚠️ white ليست "#fff" في النهاري: صارت "لون النص/السطح المرتفع"
+        //white ليست "#fff" في النهاري: صارت "لون النص/السطح المرتفع"
         // ⇒ bg-white/5 و text-white/70 يتكيّفان مع الوضع بلا تعديل أي مكوّن.
         white: token("--c-ink"),
-        // 🎨 الهوية الرسمية — Vutlo
+        //الهوية الرسمية — Vutlo
         void: {
           DEFAULT: token("--c-void"),
           50: token("--c-void-50"),
@@ -39,7 +39,7 @@ export default {
         },
         // نص فوق Emerald/Mint (أزرار): أبيض في النهاري، داكن في الليلي
         "on-accent": token("--c-on-accent"),
-        // ⭐ اللون المساعد (Premium/تنويهات): نصه يبقى داكناً في الوضعين
+        //اللون المساعد (Premium/تنويهات): نصه يبقى داكناً في الوضعين
         gold: {
           DEFAULT: token("--c-gold"),
           light: token("--c-gold-light"),

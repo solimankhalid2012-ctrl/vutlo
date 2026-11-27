@@ -11,14 +11,14 @@ import { promisify } from "util";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { db } from "./db.js"; // نقاط المكافآت عند اكتمال التحميل
 import { videoToGif, FFMPEG, clampGifArgs } from "./ffmpegService.js";
 import { DOWNLOAD_DIR as DOWNLOADS_DIR } from "./paths.js";
 import { assertSafeHttpUrl } from "../config/ssrfGuard.js";
+import { getSsrfProxyUrl } from "../config/ssrfProxy.js";
 
 const exec = promisify(execFile);
 const YTDLP = process.env.YTDLP_BIN || "yt-dlp";
-// ⚠️ لا نمرّر --cookies-from-browser: قد يحتوي كوكيز جلسة مسروقة/خاصة،
+//لا نمرّر --cookies-from-browser: قد يحتوي كوكيز جلسة مسروقة/خاصة،
 // ويُسقط和保护 من المنع لكنه يسرّب بيانات شخصية من متصفح أي زائر.
 //
 const DOWNLOAD_DIR = DOWNLOADS_DIR;
@@ -49,13 +49,13 @@ const JS_RUNTIME = (process.env.YTDLP_JS_RUNTIME || "node").trim();
 const jsRuntimeArgs = () =>
   !JS_RUNTIME || JS_RUNTIME.toLowerCase() === "none" ? [] : ["--js-runtimes", JS_RUNTIME];
 
-// 🕵️ وكيل اختياري (YTDLP_PROXY=http://user:pass@host:port) — مفيد عندما
-// يحجب مزود الاستضافة (مثل مراكز بيانات Render) IP السيرفر على يوتيوب:
-// يُمرَّر إلى yt-dlp عبر --proxy دون تغيير أي منطق.
-const PROXY = process.env.YTDLP_PROXY || "";
-const proxyArgs = () => (PROXY ? ["--proxy", PROXY] : []);
+//كل طلبات yt-dlp تمرّ بالوكيل المحلي المُتحقِّق (ssrfProxy) حتى بعد 302
+//وبعد أي حلّ DNS جديد. وكيل المشغّل YTDLP_PROXY إن وُجد يعمل كمرحلة عليا
+//داخل هذا الوكيل، فتبقى ميزة تجاوز حظر مراكز البيانات دون فتح ثغرة SSRF.
+const SSRF_PROXY_URL = await getSsrfProxyUrl();
+const proxyArgs = () => ["--proxy", SSRF_PROXY_URL];
 
-// 🚀 aria2c: سكربت تنزيل خارجي يجزّئ الملف إلى اتصالات متوازية (-x / -s 16).
+//aria2c: سكربت تنزيل خارجي يجزّئ الملف إلى اتصالات متوازية (-x / -s 16).
 // متوفّر محلياً في bin/aria2c (يُشحن مع المشروع) أو في PATH. يضاعف سرعة
 // التحميلات التي ترسلها المنصات كملفٍ واحد — الحالة التي لا يساعدها
 // --concurrent-fragments (خاصّ بمقاطع HLS/DASH المجزّأة فقط).
@@ -117,7 +117,7 @@ export function qualityHeight(quality) {
 /**
  * محدد متساهل بلا تقييد ارتفاع — شبكة أمان عندما لا تتوفر الصيغة/الجودة
  * المطلوبة لهذا الفيديو تحديداً (يحدث مع الفيديوهات القديمة أو القصيرة).
- * ⚠️ كان "bv*+ba" فيختار AV1/VP9 أيضاً فنُخرج ملفاً غير قابل للتشغيل على
+ *كان "bv*+ba" فيختار AV1/VP9 أيضاً فنُخرج ملفاً غير قابل للتشغيل على
  * أجهزة كثيرة ⇒ نفضّل avc1/mp4 هنا أيضاً.
  */
 export function permissiveSelector(format) {
@@ -273,7 +273,7 @@ export function buildYtdlpArgs(jobId, {
     throw httpError(400, `صيغة غير مدعومة: ${format}`);
   const out = path.join(DOWNLOAD_DIR, `${jobId}.%(ext)s`);
   const n = Math.min(Math.max(Number(threads) || 8, 1), 16);
-  // 🚀 مع aria2c: نخفّف --concurrent-fragments ولا فائدة من إيقافه،
+  //مع aria2c: نخفّف --concurrent-fragments ولا فائدة من إيقافه،
   // لكن التجزئة الحقيقية للملف الواحد تصبح على عاتق aria2c (-x/-s).
   const args = [
     "--newline", "--progress", "--no-warnings", "--no-playlist",
@@ -282,28 +282,28 @@ export function buildYtdlpArgs(jobId, {
     "--retries", "10", "--fragment-retries", "10",
     "--extractor-retries", "5", "--retry-sleep", "linear=1::5",
     "--socket-timeout", "30",
-    "--continue", // ⏸️ استئناف التحميل بعد الانقطاع
+    "--continue", //استئناف التحميل بعد الانقطاع
 // بلا محرّك JS يفشل يوتيوب برسالة "The page needs to be reloaded"
     ...jsRuntimeArgs(),
     ...proxyArgs(),
     "-o", out,
   ];
-  // 🍪 كوكيز يوتيوب (اختياري) — تساعد على تجاوز حظر الـIP
+  //كوكيز يوتيوب (اختياري) — تساعد على تجاوز حظر الـIP
   if (COOKIES) args.push("--cookies", COOKIES);
-  // 🔧مرّر مسار ffmpeg صراحةً: الدمج (bv*+ba) و MP3/GIF يعتمدان عليه،
+  //مرّر مسار ffmpeg صراحةً: الدمج (bv*+ba) و MP3/GIF يعتمدان عليه،
   // وقد لا يكون ffmpeg في PATH عند تشغيل السيرفر كخدمة Windows.
   if (FFMPEG && FFMPEG !== "ffmpeg") args.push("--ffmpeg-location", FFMPEG);
 
   if (format === "mp3") {
-    // 🎧 استخراج الصوت 320kbps — تحميل الصوت فقط (لا تنزيل الفيديو كاملاً)
+    //استخراج الصوت 320kbps — تحميل الصوت فقط (لا تنزيل الفيديو كاملاً)
     args.push("-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "320K");
   } else if (format === "gif") {
-    // 🎞️ نحمّل نسخة صغيرة ثم نحوّلها GIF عبر FFmpeg بعد الانتهاء
+    //نحمّل نسخة صغيرة ثم نحوّلها GIF عبر FFmpeg بعد الانتهاء
     args.push("-f", `bv*[height<=${Math.min(h, 480)}]+ba/b[height<=${Math.min(h, 480)}]/b`);
     args.push("--merge-output-format", "mp4");
   } else {
-    // 🎬 فيديو: أفضل صورة ≤ الارتفاع + أفضل صوت ثم دمج.
-    // ⚠️ كان "bv*[height<=H]+ba" ⇒ يختار yt-dlp ترميز AV1/VP9-efficient لأنها
+    //فيديو: أفضل صورة ≤ الارتفاع + أفضل صوت ثم دمج.
+    //كان "bv*[height<=H]+ba" ⇒ يختار yt-dlp ترميز AV1/VP9-efficient لأنها
     // أصغر حجماً، فيخرج ملف 1080p بترميز av1 داخل حاوية mp4: جودته النهائية
     // سيئة على أي جهاز لا يدعم AV1 (معظم مشغّلات Windows والهواتف)، ويبدو
     // للمستخدم "محطّم/ضعيف". نطلب avc1 (H.264) داخل mp4 أولاً لأنها المرجع
@@ -321,9 +321,9 @@ export function buildYtdlpArgs(jobId, {
     args.push("--merge-output-format", cont);
   }
 
-  if (password) args.push("--video-password", password); // 🔑 روابط محمية
+  if (password) args.push("--video-password", password); //روابط محمية
   if (trimStart !== "" || trimEnd !== "") {
-    // ✂️ قص قبل التحميل: --download-sections "*10-60"
+    //قص قبل التحميل: --download-sections "*10-60"
     const s = toSeconds(trimStart);
     const e = toSeconds(trimEnd);
     if (s === null || e === null) throw httpError(400, "أوقات القص يجب أن تكون أرقاماً (بالثواني أو بصيغة mm:ss)");
@@ -331,7 +331,7 @@ export function buildYtdlpArgs(jobId, {
     args.push("--download-sections", `*${s}-${e}`);
   }
   if (subs && format !== "mp3") {
-    // 💬 دمج الترجمة
+    //دمج الترجمة
     args.push("--write-subs", "--write-auto-subs", "--sub-langs", "all", "--embed-subs");
   }
   return args;
@@ -357,7 +357,7 @@ export async function getVideoInfo(url) {
   let wallFlagged = false;
   let attempt = 0;
   for (const extra of YT_FALLBACKS) {
-    // 🔒 عند حاجز IP مُسجَّل (not a bot): فشلت المحاولتان الأوليان وسيفشل
+    //عند حاجز IP مُسجَّل (not a bot): فشلت المحاولتان الأوليان وسيفشل
     // الباقي بالمثل — لا نحرق 5× 20ث+ (كان التحليل يعلق ~2 دقيقة). نوقف فوراً
     // ونُعطي رسالة واضحة. أما الأعطال المؤقتة العادية فنُكمل الشلال كاملاً.
     if (attempt >= 2 && wallFlagged) break;
@@ -399,7 +399,7 @@ export async function getVideoInfo(url) {
   throw httpError(422, message);
 }
 
-/** 📃 معلومات قائمة تشغيل/قناة (سريع عبر flat-playlist) */
+/**معلومات قائمة تشغيل/قناة (سريع عبر flat-playlist) */
 export async function getPlaylist(url) {
   const safe = await assertUrl(url);
   try {
@@ -433,8 +433,8 @@ export async function queueDownload(url, opts = {}) {
   const job = {
     jobId, url: safe, status: "queued", stage: "queued", progress: 0,
     quality: opts.quality || "1080p", format: opts.format || "mp4",
-    // 🎞️ خيارات GIF التي اختارها المستخدم — تُستخدم بعد انتهاء التنزيل.
-    // ⚠️ كانت hardcoded ({0, 4s, 480}) ⇒ كل خيارات المستخدم في الواجهة بلا أثر!
+    //خيارات GIF التي اختارها المستخدم — تُستخدم بعد انتهاء التنزيل.
+    //كانت hardcoded ({0, 4s, 480}) ⇒ كل خيارات المستخدم في الواجهة بلا أثر!
     gif: opts.format === "gif" ? clampGifArgs(opts.gif || {}) : null,
     file: null, fileName: null, fileUrl: null, size: 0, error: null, notice: null,
     progressInfo: { pct: 0, size: null, speed: null, eta: null },
@@ -446,10 +446,10 @@ export async function queueDownload(url, opts = {}) {
   return {
     jobId, status: job.status, quality: job.quality, format: job.format,
     message: job.format === "mp3"
-      ? "🎧 سيُستخرج الصوت بجودة 320kbps عبر FFmpeg"
+      ? "سيُستخرج الصوت بجودة 320kbps عبر FFmpeg"
       : job.format === "gif"
-        ? "🎞️ سيُحمّل مقطع قصير ثم يتحول إلى GIF"
-        : "✨ ستُزال العلامة المائية تلقائياً (TikTok/Reels/Shorts)",
+        ? "سيُحمّل مقطع قصير ثم يتحول إلى GIF"
+        : "سيُحمّل الفيديو بجودة المصدر المتاحة دون تعديل علامته المائية",
   };
 }
 
@@ -528,7 +528,7 @@ function runAttempt(job, args, attempt) {
   }
   job.child = child;
 
-  /* ⏰ حارس التجمّد: يوتيوب أحياناً يقطع الاتصال بصمت بلا أي سطر خروج —
+  /*حارس التجمّد: يوتيوب أحياناً يقطع الاتصال بصمت بلا أي سطر خروج —
      كان التحميل يعلق "جارٍ التحميل" بنسبة 0% حتى ساعة كاملة بلا تفسير.
      إذا مرّ STALL_MS بلا أي إخراج (نحن في مرحلة التنزيل فقط، لا المعالجة
      لأن الدمج/التحويل يعمل بصمت وقد يطول) → نوقفه ونعيد المحاولة بعميل بديل. */
@@ -577,7 +577,7 @@ function runAttempt(job, args, attempt) {
     }
     if (job.status === "error") { releaseSlot(job.jobId); return; }
     if (signal === "SIGTERM" || signal === "SIGKILL") {
-      // 🔄 تجمّد/قتل من حارس التجمّد ⇒ إعادة محاولة بعميل بديل قبل إظهار الخطأ
+      //تجمّد/قتل من حارس التجمّد ⇒ إعادة محاولة بعميل بديل قبل إظهار الخطأ
       if (job.stalled) {
         delete job.stalled;
         if (attempt + 1 < YT_FALLBACKS.length) {
@@ -603,10 +603,10 @@ function runAttempt(job, args, attempt) {
       return;
     }
 
-    // 🔄 يوتيوب رفض العميل الحالي؟ جرّب عميلاً بديلاً قبل إظهار الخطأ
+    //يوتيوب رفض العميل الحالي؟ جرّب عميلاً بديلاً قبل إظهار الخطأ
     const raw = stderrTail.join("\n");
 
-    // 🎯 الجودة/الصيغة غير متاحة لهذا الفيديو → إعادة محاولة واحدة بمحدد
+    //الجودة/الصيغة غير متاحة لهذا الفيديو → إعادة محاولة واحدة بمحدد
     // متساهل (أفضل صيغة موجودة) بدل إظهار خطأ للمستخدم.
     if (!job.formatRelaxed && isFormatUnavailable(raw)) {
       const relaxed = relaxFormatArgs(args, job.format);
@@ -626,7 +626,7 @@ function runAttempt(job, args, attempt) {
       }
     }
 
-    // 🔒 حاجز "لست روبوت" (IP مُسجَّل): بعد محاولتين سيفشل الباقي بالمثل —
+    //حاجز "لست روبوت" (IP مُسجَّل): بعد محاولتين سيفشل الباقي بالمثل —
     // ننهي بسرعة برسالة واضحة بدل دقائق من الانتظار بلا فائدة.
     if (attempt >= 2 && WALL_RE.test(raw)) {
       job.status = "error";
@@ -670,7 +670,7 @@ async function finishJob(job, stderrTail) {
   if (job.format === "gif") {
     job.stage = "processing";
     try {
-      // 🎞️ نحوّل المقطع المنزَّل إلى GIF بنفس خيارات المستخدم (start/duration/
+      //نحوّل المقطع المنزَّل إلى GIF بنفس خيارات المستخدم (start/duration/
       // width/fps/dither/loop/speed) — مُقيَّدة بـ clampGifArgs عند إنشاء المهمة.
       const g = await videoToGif(job.jobId, job.gif || {});
       file = g.file;
@@ -689,21 +689,10 @@ async function finishJob(job, stderrTail) {
   job.fileName = path.basename(file);
   job.fileUrl = `/files/${path.basename(file)}`;
   job.size = size;
-  if (job.userId) await db.addPoints(job.userId, 10).catch(() => {}); // 🏆 +10 لكل تحميل مكتمل
-  const meta = await previewMeta(job.url);
-  await db.logHistory({ url: job.url, title: meta.title, thumbnail: meta.thumbnail, kind: "download", format: job.format, quality: job.quality, status: "done", userId: job.userId || null }).catch(() => {});
+  // لا نقاط ولا سجل مركزي: السجل والعنوان يبقيان في تبويب المستخدم فقط.
 }
 
-/** نعيد استخدام العنوان/الصورة من المعاينة السابقة لنفس الرابط حتى لا يبقى السجل فارغاً */
-async function previewMeta(url) {
-  try {
-    const recent = (await db.getHistory(30)) || [];
-    const hit = recent.find((h) => h.url === url && h.title);
-    return { title: hit?.title || "", thumbnail: hit?.thumbnail || "" };
-  } catch { return { title: "", thumbnail: "" }; }
-}
-
-/** ❌ إلغاء مهمة جارية (أثناء التنزيل أو أثناء انتظار إعادة المحاولة) */
+/**إلغاء مهمة جارية (أثناء التنزيل أو أثناء انتظار إعادة المحاولة) */
 export function cancelJob(id) {
   const j = jobs.get(id);
   if (!j) return false;

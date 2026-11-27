@@ -5,36 +5,37 @@
     "blog": "Blog",
     "download": "Télécharger",
     "history": "Historique",
-    "login": "Connexion",
-    "register": "Inscription",
     "about": "À propos",
     "contact": "Contact",
     "privacy": "Confidentialité",
-    "terms": "Conditions"
+    "terms": "Conditions",
+    "cookies": "Cookies",
+    "dmca": "Droits d'auteur",
+    "myData": "Mes données"
   },
   "hero": {
     "title1": "Des vidéos YouTube et TikTok",
-    "titleGreen": "en qualité jusqu'au 8K",
-    "title2": "sans filigrane ⚡",
-    "subtitle": "Collez un lien YouTube, TikTok, Instagram ou 1000+ sites — détection auto en moins de 500ms et qualité jusqu'à 8K.",
+    "titleGreen": "dans la qualité de la source (jusqu'à 8K)",
+    "title2": "dans la qualité de la source",
+    "subtitle": "Collez un lien depuis YouTube, TikTok, Instagram ou d'autres plateformes connues - détection en moins de 500 ms, dans la qualité fournie par la source, sans compte.",
     "placeholder": "Collez le lien vidéo ici… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analyser le lien",
     "analyzing": "Analyse…",
     "tryLabel": "Essayer",
-    "badge1": "Sans filigrane",
-    "badge2": "Jusqu'à 8K",
-    "badge3": "100% sûr",
+    "badge1": "Qualité source",
+    "badge2": "Qualité source",
+    "badge3": "Sans publicité",
     "pasteTooltip": "Coller depuis le presse-papiers",
     "voiceTooltip": "Recherche vocale"
   },
   "preview": {
-    "readyTitle": "Vidéo prête à télécharger ✅",
-    "noWatermark": "Suppression auto du filigrane",
+    "readyTitle": "Vidéo prête à télécharger",
+    "noWatermark": "Qualité fournie par la source",
     "detectedIn": "Détecté en",
     "quality": "Choisissez la qualité (l'IA recommande)",
     "format": "Choisissez le format",
     "downloadBtn": "Télécharger",
-    "done": "Téléchargement terminé ! 🎉",
+    "done": "Téléchargement terminé !",
     "newLink": "Nouveau lien",
     "cancel": "Annuler",
     "preparing": "Téléchargement…",
@@ -45,7 +46,9 @@
   "stats": {
     "downloads": "téléchargements",
     "sites": "sites pris en charge",
-    "rating": "note utilisateurs"
+    "rating": "note utilisateurs",
+    "features": "fonctionnalités",
+    "platforms": "plateformes connues"
   },
   "rating": {
     "title": "Notez-nous",
@@ -57,10 +60,10 @@
     "saving": "Enregistrement de votre note…"
   },
   "platforms": {
-    "title": "🌍 Compatible avec vos plateformes préférées"
+    "title": "Compatible avec vos plateformes préférées"
   },
   "how": {
-    "title": "⚙️ Comment ça marche — 3 étapes",
+    "title": "Comment ça marche — 3 étapes",
     "s1t": "Collez le lien",
     "s1d": "Copiez le lien depuis n'importe quelle plateforme et collez-le ci-dessus.",
     "s2t": "Choisissez qualité et format",
@@ -69,17 +72,17 @@
     "s3d": "16 threads parallèles avec reprise automatique."
   },
   "features": {
-    "title": "🚀 Plus de 30 fonctionnalités",
+    "title": "Fonctions pratiques vidéo et audio",
     "subtitle": "Tout pour la vidéo et l'audio au même endroit — gratuit."
   },
   "cta": {
     "title": "Prêt à télécharger ?",
-    "subtitle": "Sans inscription • Sans limites • Sans filigrane — essayez."
+    "subtitle": "Sans inscription - Pas de publicité - Téléchargement direct"
   },
   "faq": {
-    "title": "❓ Questions fréquentes",
-    "q1": "Le retrait du filigrane TikTok est-il gratuit ?",
-    "a1": "Oui, automatique et gratuit pour TikTok, Reels et Shorts.",
+    "title": "Questions fréquentes",
+    "q1": "Supprimez-vous les filigranes ?",
+    "a1": "Non. Nous téléchargeons la qualité et le format fournis par la source, sans supprimer les filigranes.",
     "q2": "Qualité maximale ?",
     "a2": "Jusqu'à 8K (4320p) si la source le permet, plus MP3 à 320kbps.",
     "q3": "Playlists possibles ?",
@@ -88,58 +91,65 @@
     "a4": "Téléchargez uniquement ce que vous possédez ou autorisé. Voir CGU et DMCA."
   },
   "footer": {
-    "tagline": "Le téléchargeur vidéo le plus intelligent — rapide, sûr, sans filigrane.",
+    "tagline": "Téléchargement rapide et sans publicité - l'utilisateur est responsable des droits d'auteur.",
     "rights": "Tous droits réservés.",
     "product": "Produit",
     "legal": "Légal",
-    "disclaimerTitle": "⚖️ Avertissement",
-    "disclaimer": "Outil utilitaire, pas un réseau social. Respectez le droit d'auteur et DMCA. Aucun contenu hébergé.",
-    "company": "Entreprise"
+    "disclaimerTitle": "Avertissement",
+    "disclaimer": "Outil technique, pas un réseau social. Les fichiers temporaires et les liens déposés sont conservés selon la politique de confidentialité.",
+    "company": "Entreprise",
+    "developer": "Développé par Mohamed Suleiman"
+  },
+  "theme": {
+    "dark": "Sombre",
+    "light": "Clair",
+    "toDark": "Passer en mode sombre",
+    "toLight": "Passer en mode clair"
   },
   "seo": {
-    "homeTitle": "Vutlo — Téléchargeur intelligent, 1000+ sites, sans filigrane",
-    "homeDesc": "Collez un lien YouTube, TikTok ou Instagram et téléchargez jusqu'à 8K sans filigrane. MP4, MP3, WEBM, GIF."
+    "homeTitle": "Vutlo - Téléchargeur depuis des plateformes connues",
+    "homeDesc": "Collez un lien vidéo et téléchargez dans la qualité offerte par la source."
   },
   "download": {
-    "title": "⬇️ Page de téléchargement",
+    "title": "Page de téléchargement",
     "subtitle": "Collez le lien, réglez les options puis téléchargez.",
-    "advTitle": "⚙️ Options avancées",
-    "pw": "🔑 Lien protégé par mot de passe",
+    "advTitle": "Options avancées",
+    "pw": "Lien protégé par mot de passe",
     "pwPh": "Mot de passe (optionnel)",
-    "trim": "✂️ Rogner avant de télécharger (optionnel)",
+    "trim": "Rogner avant de télécharger (optionnel)",
     "start": "Début (secondes)",
     "end": "Fin (secondes)",
-    "subs": "💬 Fusion auto des sous-titres",
-    "threads": "🧵 Threads parallèles",
-    "live": "🔴 Prend en charge les lives",
-    "saved": "✅ Options enregistrées — appliquées au prochain téléchargement",
+    "subs": "Fusion auto des sous-titres",
+    "threads": "Threads parallèles",
+    "live": "Prend en charge les lives",
+    "saved": "Options enregistrées — appliquées au prochain téléchargement",
     "trimHint": "En secondes — laisser vide pour la vidéo entière"
   },
   "history": {
-    "title": "🕘 Historique des téléchargements",
-    "subtitle": "Tout ce que vous avez téléchargé — local + cloud.",
+    "title": "Historique des téléchargements",
+    "subtitle": "Tout ce que vous avez téléchargé — enregistré uniquement dans ce navigateur.",
     "empty": "Rien pour l'instant — commencez depuis l'accueil.",
-    "clear": "🗑️ Tout effacer",
+    "clear": "Tout effacer",
     "delete": "Supprimer",
     "open": "Ouvrir",
     "share": "Partager",
     "qr": "QR",
-    "copied": "✅ Lien copié !",
+    "copied": "Lien copié !",
     "count": "téléchargements"
   },
   "playlist": {
-    "title": "📃 Téléchargeur de playlists",
+    "title": "Téléchargeur de playlists",
     "subtitle": "Collez un lien playlist ou chaîne — tout est préparé d'un coup.",
     "videos": "vidéos",
     "all": "Tout sélectionner",
     "none": "Tout désélectionner"
   },
   "sched": {
-    "title": "⏰ Planificateur",
+    "title": "Planificateur",
     "subtitle": "Choisissez une heure, démarrage auto.",
     "when": "Exécuter à",
-    "save": "Planifier ✅",
-    "ok": "✅ Planifié avec succès",
+    "save": "Planifier",
+    "ok": "Planifié avec succès",
     "empty": "Aucune tâche planifiée."
   },
   "tools": {

@@ -5,36 +5,37 @@
     "blog": "Blog",
     "download": "Unduh",
     "history": "Riwayat",
-    "login": "Masuk",
-    "register": "Daftar",
     "about": "Tentang",
     "contact": "Kontak",
     "privacy": "Privasi",
-    "terms": "Ketentuan"
+    "terms": "Ketentuan",
+    "cookies": "Kuki",
+    "dmca": "Hak cipta",
+    "myData": "Data saya"
   },
   "hero": {
     "title1": "Video dari YouTube & TikTok",
-    "titleGreen": "dengan kualitas hingga 8K",
-    "title2": "tanpa watermark ⚡",
-    "subtitle": "Tempel tautan YouTube, TikTok, Instagram atau 1000+ situs — terdeteksi otomatis dalam <500ms, kualitas hingga 8K.",
+    "titleGreen": "dengan kualitas sumber (hingga 8K)",
+    "title2": "dengan kualitas sumber",
+    "subtitle": "Tempel tautan dari YouTube, TikTok, Instagram atau platform dikenal lainnya - deteksi di bawah 500ms, dengan kualitas dari sumber, tanpa akun.",
     "placeholder": "Tempel tautan video di sini… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analisis tautan",
     "analyzing": "Menganalisis…",
     "tryLabel": "Coba",
-    "badge1": "Tanpa watermark",
-    "badge2": "Hingga 8K",
-    "badge3": "100% aman",
+    "badge1": "Kualitas sumber",
+    "badge2": "Kualitas sumber",
+    "badge3": "Tanpa iklan",
     "pasteTooltip": "Tempel dari papan klip",
     "voiceTooltip": "Pencarian suara"
   },
   "preview": {
-    "readyTitle": "Video siap diunduh ✅",
-    "noWatermark": "Hapus watermark otomatis",
+    "readyTitle": "Video siap diunduh",
+    "noWatermark": "Kualitas sesuai sumber",
     "detectedIn": "Terdeteksi dalam",
     "quality": "Pilih kualitas (AI merekomendasikan)",
     "format": "Pilih format",
     "downloadBtn": "Unduh sekarang",
-    "done": "Unduhan selesai! 🎉",
+    "done": "Unduhan selesai!",
     "newLink": "Tautan baru",
     "cancel": "Batal",
     "preparing": "Mengunduh…",
@@ -45,7 +46,9 @@
   "stats": {
     "downloads": "unduhan",
     "sites": "situs didukung",
-    "rating": "rating pengguna"
+    "rating": "rating pengguna",
+    "features": "fitur",
+    "platforms": "platform dikenal"
   },
   "rating": {
     "title": "Beri kami rating",
@@ -57,10 +60,10 @@
     "saving": "Menyimpan penilaian Anda…"
   },
   "platforms": {
-    "title": "🌍 Bekerja dengan semua platform favoritmu"
+    "title": "Bekerja dengan semua platform favoritmu"
   },
   "how": {
-    "title": "⚙️ Cara kerja — 3 langkah",
+    "title": "Cara kerja — 3 langkah",
     "s1t": "Tempel tautan",
     "s1d": "Salin tautan dari platform apa pun dan tempel di atas.",
     "s2t": "Pilih kualitas & format",
@@ -69,17 +72,17 @@
     "s3d": "16 thread paralel dengan lanjut otomatis."
   },
   "features": {
-    "title": "🚀 30+ fitur canggih",
+    "title": "Fitur video dan audio praktis",
     "subtitle": "Semua kebutuhan video & audio di satu tempat — gratis."
   },
   "cta": {
     "title": "Siap mengunduh?",
-    "subtitle": "Tanpa daftar • Tanpa batas • Tanpa watermark — coba sekarang."
+    "subtitle": "Tanpa pendaftaran - Tanpa iklan - Unduhan langsung"
   },
   "faq": {
-    "title": "❓ Pertanyaan umum",
-    "q1": "Apakah hapus watermark TikTok gratis?",
-    "a1": "Ya, otomatis dan gratis untuk TikTok, Reels dan Shorts.",
+    "title": "Pertanyaan umum",
+    "q1": "Apakah Anda menghapus tanda air?",
+    "a1": "Tidak. Kami mengunduh kualitas dan format yang disediakan sumber; kami tidak menghapus tanda air.",
     "q2": "Kualitas maksimal?",
     "a2": "Hingga 8K (4320p) jika sumber mendukung, plus MP3 320kbps.",
     "q3": "Bisa unduh playlist?",
@@ -88,58 +91,65 @@
     "a4": "Unduh hanya konten milikmu atau berlisensi. Lihat Syarat & DMCA."
   },
   "footer": {
-    "tagline": "Pengunduh video terpintar — cepat, aman, tanpa watermark.",
+    "tagline": "Unduhan cepat tanpa iklan - pengguna bertanggung jawab atas hak cipta.",
     "rights": "Hak cipta dilindungi.",
     "product": "Produk",
     "legal": "Legal",
-    "disclaimerTitle": "⚖️ Penafian",
-    "disclaimer": "Situs ini alat utilitas, bukan medsos. Hormati hak cipta & DMCA. Tidak menghosting konten.",
-    "company": "Perusahaan"
+    "disclaimerTitle": "Penafian",
+    "disclaimer": "Alat teknis, bukan jejaring sosial. Berkas sementara dan tautan yang diunggah disimpan sesuai kebijakan privasi.",
+    "company": "Perusahaan",
+    "developer": "Dikembangkan oleh Mohamed Suleiman"
+  },
+  "theme": {
+    "dark": "Gelap",
+    "light": "Terang",
+    "toDark": "Beralih ke mode gelap",
+    "toLight": "Beralih ke mode terang"
   },
   "seo": {
-    "homeTitle": "Vutlo — Pengunduh cerdas 1000+ situs, tanpa watermark",
-    "homeDesc": "Tempel tautan YouTube, TikTok atau Instagram dan unduh hingga 8K tanpa watermark. MP4, MP3, WEBM, GIF."
+    "homeTitle": "Vutlo - Pengunduh dari platform dikenal",
+    "homeDesc": "Tempel tautan video dan unduh dengan kualitas yang ditawarkan sumber."
   },
   "download": {
-    "title": "⬇️ Halaman unduh",
+    "title": "Halaman unduh",
     "subtitle": "Tempel tautan, atur opsi, lalu unduh.",
-    "advTitle": "⚙️ Opsi lanjutan",
-    "pw": "🔑 Tautan berpassword",
+    "advTitle": "Opsi lanjutan",
+    "pw": "Tautan berpassword",
     "pwPh": "Password (opsional)",
-    "trim": "✂️ Potong sebelum unduh (opsional)",
+    "trim": "Potong sebelum unduh (opsional)",
     "start": "Mulai (detik)",
     "end": "Selesai (detik)",
-    "subs": "💬 Gabung subtitle otomatis",
-    "threads": "🧵 Thread paralel",
-    "live": "🔴 Mendukung live streaming",
-    "saved": "✅ Tersimpan — berlaku untuk unduhan berikutnya",
+    "subs": "Gabung subtitle otomatis",
+    "threads": "Thread paralel",
+    "live": "Mendukung live streaming",
+    "saved": "Tersimpan — berlaku untuk unduhan berikutnya",
     "trimHint": "Dalam detik — kosongkan untuk video penuh"
   },
   "history": {
-    "title": "🕘 Riwayat unduhan",
-    "subtitle": "Semua yang kamu unduh — lokal + cloud.",
+    "title": "Riwayat unduhan",
+    "subtitle": "Semua yang kamu unduh — hanya disimpan di browser ini.",
     "empty": "Belum ada — mulai dari beranda.",
-    "clear": "🗑️ Hapus semua",
+    "clear": "Hapus semua",
     "delete": "Hapus",
     "open": "Buka",
     "share": "Bagikan",
     "qr": "QR",
-    "copied": "✅ Tautan disalin!",
+    "copied": "Tautan disalin!",
     "count": "unduhan"
   },
   "playlist": {
-    "title": "📃 Pengunduh playlist",
+    "title": "Pengunduh playlist",
     "subtitle": "Tempel tautan playlist/channel — semua antre sekaligus.",
     "videos": "video",
     "all": "Pilih semua",
     "none": "Batalkan semua"
   },
   "sched": {
-    "title": "⏰ Penjadwal unduhan",
+    "title": "Penjadwal unduhan",
     "subtitle": "Pilih waktu, kami mulai otomatis.",
     "when": "Jalankan pada",
-    "save": "Jadwalkan ✅",
-    "ok": "✅ Berhasil dijadwalkan",
+    "save": "Jadwalkan",
+    "ok": "Berhasil dijadwalkan",
     "empty": "Tidak ada tugas terjadwal."
   },
   "tools": {

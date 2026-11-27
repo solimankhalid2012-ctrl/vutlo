@@ -2,13 +2,13 @@
 const MENU_ID = "vv-download";
 
 const buildMenu = () => {
-  // ⚠️ onInstalled يُستدعى في كل تحديث، وcreate بمعرّف موجود ⇒ خطأ
+  //onInstalled يُستدعى في كل تحديث، وcreate بمعرّف موجود ⇒ خطأ
   // "Cannot create item with duplicate id" في كل تحديث، والقائمة القديمة
   // بنصّ قديم تبقى. removeAll أولاً يضمن حالة واحدة صحيحة.
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: "⬇ Download with Vutlo",
+      title: "Download with Vutlo",
       contexts: ["link", "video", "page"],
     });
   });

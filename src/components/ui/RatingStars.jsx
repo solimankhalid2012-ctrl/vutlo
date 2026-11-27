@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useLang } from "../../context/LangContext.jsx";
 
 /**
- * ⭐ RatingStars — نجوم التقييم بالـCSS والكود حرفياً كما ورد الطلب.
+ *RatingStars — نجوم التقييم بالـCSS والكود حرفياً كما ورد الطلب.
  *
  * البنية HTML كما هي تماماً: input[type=radio] مخفي + label يحوي svgOne
  * (النجمة الفارغة) فوق svgTwo (النجمة الذهبية) و div.ombre (الظل).

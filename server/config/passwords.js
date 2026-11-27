@@ -52,7 +52,7 @@ export function verifyPassword(password = "", stored = "") {
     if (parts.length !== 6) return { ok: false, needsUpgrade: false };
     const [, nStr, rStr, pStr, saltB64, keyB64] = parts;
     const N = Number(nStr), r = Number(rStr), p = Number(pStr);
-    // 🛡️ لا نثق بمعاملات مخزّنة: N ضخم = DoS عبر استهلاك ذاكرة/CPU.
+    //لا نثق بمعاملات مخزّنة: N ضخم = DoS عبر استهلاك ذاكرة/CPU.
     if (!Number.isInteger(N) || N < 1024 || N > 1 << 20) return { ok: false, needsUpgrade: false };
     if (!Number.isInteger(r) || r < 1 || r > 32) return { ok: false, needsUpgrade: false };
     if (!Number.isInteger(p) || p < 1 || p > 16) return { ok: false, needsUpgrade: false };

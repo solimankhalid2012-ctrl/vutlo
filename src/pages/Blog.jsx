@@ -18,7 +18,7 @@ export default function Blog() {
       </Helmet>
       <Header />
       <main className="mx-auto max-w-6xl px-4 py-10">
-        <h1 className="text-center text-3xl font-black">📝 {ar ? "المدونة" : "Blog"}</h1>
+        <h1 className="text-center text-3xl font-black">{ar ? "المدونة" : "Blog"}</h1>
         <p className="mt-2 text-center text-sm text-white/55">{POSTS.length} {ar ? "مقالات عملية" : "practical guides"}</p>
         <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {POSTS.map((p) => {

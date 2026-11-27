@@ -63,13 +63,30 @@ describe("رموز الوضع النهاري", () => {
 });
 
 describe("مبدّل الوضع في الترويسة", () => {
-  it("زر له role=switch ويتحكم بالوضعين", () => {
+  it("الترويسة تستخدم المكوّن المستقل بدل الزر المضمّن", () => {
     const header = fs.readFileSync("src/components/common/Header.jsx", "utf8");
-    expect(header).toContain('role="switch"');
-    expect(header).toContain("aria-checked={isDark}");
-    expect(header).toContain("toggle");
-    // المقبض يتحرّك بخصائص منطقية (insetInlineStart) ليعمل في RTL أيضاً
-    expect(header).toContain("insetInlineStart");
+    expect(header).toContain('import ThemeToggle from "./ThemeToggle.jsx"');
+    expect(header).toContain("<ThemeToggle />");
+    expect(header).not.toContain('role="switch"');
+  });
+
+  it("المكوّن يوفّر مفتاح تبديل بلغة الواجهة وأيقونات SVG محلية", () => {
+    const src = fs.readFileSync("src/components/common/ThemeToggle.jsx", "utf8");
+    expect(src).toContain('role="switch"');
+    expect(src).toContain("aria-checked={dark}");
+    expect(src).toContain("onClick={toggle}");
+    expect(src).toContain("t(\"theme.toLight\")");
+    expect(src).toContain("<svg");
+    expect(src).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  });
+
+  it("التنسيق منطقي الاتجاه وله حالات hover وfocus", () => {
+    expect(themes).toContain(".theme-toggle__knob");
+    expect(themes).toContain("inset-inline-start");
+    expect(themes).toContain("inset-inline-end");
+    expect(themes).toContain('[data-state="dark"]');
+    expect(themes).toContain(":focus-visible");
+    expect(themes).toContain(":hover");
   });
 
   it("المؤشّر مشترك: 10 أشرطة بلا نسخة مكرّرة في AppRoutes", () => {

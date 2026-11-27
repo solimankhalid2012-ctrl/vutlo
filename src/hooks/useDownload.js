@@ -56,14 +56,14 @@ export function useDownload() {
     const myRound = round.current;
     try {
       const res = await startDownload(url, { quality, format, extra, gif });
-      // ⚠️ لو بدأ المستخدم تحميلاً جديداً أو أعدنا الضبط أثناء الانتظار، نتخلّى
+      //لو بدأ المستخدم تحميلاً جديداً أو أعدنا الضبط أثناء الانتظار، نتخلّى
       // عن هذه النتيجة حتى لا تكتب حالة مهمة قديمة فوق المهمة الحالية.
       if (myRound !== round.current) return null;
       jobId.current = res?.jobId || null;
       if (!res?.jobId) { setError("لم يُرجع السيرفر معرّف المهمة"); setStatus("error"); return null; }
       setJob(res);
 
-      // ⚠️ كان setInterval(async) ⇒ طلبات متداخلة تتراكم إذا استغرق الرد أكثر من 1.5s،
+      //كان setInterval(async) ⇒ طلبات متداخلة تتراكم إذا استغرق الرد أكثر من 1.5s،
       // وتبقى تعمل بعد إزالة المكوّن فتحديث حالة على مكوّن مُزال.
       // الآن: setTimeout ذاتي الجدولة (بلا تداخل) + تسامح مع انقطاع مؤقت + سقف زمني.
       const startedAt = Date.now();
@@ -82,9 +82,9 @@ export function useDownload() {
           if (j.status === "cancelled") { stopPolling(); setError(j.error || "أُلغيت المهمة"); setStatus("error"); return; }
         } catch (e) {
           if (myRound !== round.current) return;
-          // 🔐 401/403 ليست انقطاعاً عابراً: التوكن منتهٍ أو المهمة لملك آخر
+          //401/403 ليست انقطاعاً عابراً: التوكن منتهٍ أو المهمة لملك آخر
           if (e?.status === 401) { stopPolling(); setError("انتهت جلستك — سجّل الدخول لمتابعة المهمة"); setStatus("error"); return; }
-          if (e?.status === 403) { stopPolling(); setError("هذه المهمة لا تخصّ حسابك"); setStatus("error"); return; }
+          if (e?.status === 403) { stopPolling(); setError("هذه المهمة بدأت في تبويب آخر — أعد التحميل من هذه الصفحة"); setStatus("error"); return; }
           if (e?.status === 404) { stopPolling(); setError("المهمة لم تعد موجودة على السيرفر"); setStatus("error"); return; }
           fails += 1;
           if (fails >= MAX_POLL_FAILS) {
@@ -112,7 +112,7 @@ export function useDownload() {
     }
   }, [stopPolling]);
 
-  /** ❌ إلغاء مهمة جارية */
+  /**إلغاء مهمة جارية */
   const cancel = useCallback(async () => {
     if (!jobId.current) return;
     stopPolling();

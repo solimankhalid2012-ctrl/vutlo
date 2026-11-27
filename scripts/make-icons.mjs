@@ -1,7 +1,7 @@
 /**
  * توليد أيقونات PNG للتطبيق والـmanifest.
  *
- * ⚠️ لماذا: manifest كان يعلن SVG فقط ⇒ Chrome لا счита التطبيق قابلاً
+ *لماذا: manifest كان يعلن SVG فقط ⇒ Chrome لا счита التطبيق قابلاً
  * للتثبيت بدون أيقونتي 192 و512 بصيغة PNG. كما ينقص apple-touch-icon
  * لأجهزة iOS (تستخدم favicon.ico/SVG ⇒ أيقونة فارغة في الشاشة الرئيسية).
  *
@@ -59,5 +59,5 @@ mkdirSync(join(ROOT, "public"), { recursive: true });
 for (const [size, name] of targets) {
   const buf = encodePng(size, size, draw(size));
   writeFileSync(join(ROOT, "public", name), buf);
-  console.log(`✔ public/${name}  ${size}×${size}  ${(buf.length / 1024).toFixed(1)} KB`);
+  console.log(`public/${name}  ${size}×${size}  ${(buf.length / 1024).toFixed(1)} KB`);
 }

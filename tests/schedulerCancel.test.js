@@ -23,7 +23,10 @@ vi.mock("../server/services/db.js", () => ({
     addSchedule: vi.fn(async () => true),
   },
 }));
-vi.mock("../server/services/ytdlpService.js", () => ({ queueDownload: vi.fn() }));
+vi.mock("../server/services/ytdlpService.js", () => ({
+  queueDownload: vi.fn(),
+  assertUrl: vi.fn(async (url) => url),
+}));
 
 const { cancelSchedule, scheduleDownload } = await import("../server/services/schedulerService.js");
 
@@ -54,9 +57,12 @@ describe("إلغاء جدولة — الملكية", () => {
     expect(await cancelSchedule("sch_alice", undefined)).toBe(true);
   });
 
-  it("مهمة بلا مالك يلغيها أي زائر (نفس قاعدة العرض)", async () => {
+  it("مهمة بلا مالك (قديمة) لا يلغيها ضيف — الأدمن وحده", async () => {
     rows.push({ id: "sch_guest", userId: null, status: "pending" });
-    expect(await cancelSchedule("sch_guest", BOB)).toBe(true);
+    expect(await cancelSchedule("sch_guest", BOB)).toBe(false);
+    expect(await cancelSchedule("sch_guest", "")).toBe(false);
+    expect(updateSchedule).not.toHaveBeenCalled();
+    expect(await cancelSchedule("sch_guest")).toBe(true);
   });
 
   it("معرّف غير موجود ⇒ false بلا كتابة", async () => {
@@ -65,8 +71,8 @@ describe("إلغاء جدولة — الملكية", () => {
   });
 
   it("سجل في الذاكرة: intruder مرفوض أيضاً", async () => {
-    const rec = scheduleDownload({
-      url: "https://example.com/v",
+    const rec = await scheduleDownload({
+      url: "https://93.184.216.34/v",
       runAt: new Date(Date.now() + 3600_000).toISOString(),
       userId: ALICE,
     });

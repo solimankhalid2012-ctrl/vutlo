@@ -4,7 +4,7 @@
  * وlistJobs كان يرمي circular JSON بسبب retryTimer، وإلغاء الجدولة
  * كان يردّ 404 رغم نجاحه.
  *
- * ⚠️ احتُذفت اختبارات بوابة الخطة (planGate/402): أُزيل نظام الدفع
+ *احتُذفت اختبارات بوابة الخطة (planGate/402): أُزيل نظام الدفع
  * بالكامل عمداً، ولم يعد هناك حدّ جودة مرتبط بالخطة.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -134,7 +134,7 @@ describe("مسار /:lang — كان يعرض الرئيسية ويتجاهل ا
     consoleErrors = [];
     unhandled = [];
     // restoreMocks: true في vite.config.js ⇒ إعادة التركيب في كل اختبار
-    globalThis.fetch = async (url) => json(String(url).includes("/api/auth/me") ? { error: "غير مصرح" } : {});
+    globalThis.fetch = async () => json({});
     vi.spyOn(console, "error").mockImplementation((...a) => {
       consoleErrors.push(a.map(String).join(" "));
     });
@@ -149,7 +149,7 @@ describe("مسار /:lang — كان يعرض الرئيسية ويتجاهل ا
     return document.getElementById("root");
   }
 
-  // ⚠️ نختبرdirection فعلياً: التطبيق يبدأ بلغة jsdom الافتراضية (en)،
+  //نختبرdirection فعلياً: التطبيق يبدأ بلغة jsdom الافتراضية (en)،
   // فنتحقق من انتقال في الاتجاهين بدل تأكيد حالة ابتدائية صادفة.
   it("/ar يطبّق العربية و RTL", async () => {
     await navigate("/ar");
@@ -189,36 +189,32 @@ describe("مسار /:lang — كان يعرض الرئيسية ويتجاهل ا
   });
 });
 
-describe("طبقة الاتصال — options.headers لا تُسقط Authorization", () => {
+describe("طبقة الاتصال — options.headers لا تُسقط ترويسة الضيف", () => {
+  const GUEST = "11111111-2222-4333-8444-555555555555";
   beforeEach(() => {
     globalThis.fetch = async () => json({ ok: true });
-    localStorage.setItem("vv-token", "USER_TOKEN_123");
-    localStorage.setItem("vv-admin-token", "ADMIN_TOKEN_456");
+    localStorage.removeItem("vv-token");
+    sessionStorage.setItem("vv-guest", GUEST);
+    sessionStorage.setItem("vv-admin-token", "ADMIN_TOKEN_456");
   });
 
-  it("api.js يبقي التوكن رغم headers ممرّرة من المستدعي", async () => {
+  it("api.js يرسل X-Guest-Id ولا يرسل توكن مستخدم", async () => {
     const seen = [];
     globalThis.fetch = async (url, opts) => { seen.push(opts?.headers); return json({}); };
     const { startDownload } = await import("../src/services/api.js");
     await startDownload("https://example.com/v", { quality: "1080p", format: "mp4" });
-    expect(seen[0].Authorization).toBe("Bearer USER_TOKEN_123");
+    expect(seen[0]["X-Guest-Id"]).toBe(GUEST);
+    expect(seen[0].Authorization).toBeUndefined();
     expect(seen[0]["Content-Type"]).toBe("application/json");
   });
 
-  it("adminApi يبقي توكن المدير", async () => {
+  it("adminApi يبقي توكن المدير في جلسة التبويب", async () => {
     const seen = [];
     globalThis.fetch = async (url, opts) => { seen.push(opts?.headers); return json([]); };
     const { adminStats } = await import("../src/services/adminApi.js");
     await adminStats();
     expect(seen[0].Authorization).toBe("Bearer ADMIN_TOKEN_456");
-  });
-
-  it("authApi يبقي توكن المستخدم", async () => {
-    const seen = [];
-    globalThis.fetch = async (url, opts) => { seen.push(opts?.headers); return json({}); };
-    const { me } = await import("../src/services/authApi.js");
-    await me();
-    expect(seen[0].Authorization).toBe("Bearer USER_TOKEN_123");
+    expect(localStorage.getItem("vv-admin-token")).toBeNull();
   });
 });
 
@@ -247,8 +243,8 @@ describe("جدولة — عزل الملكية (تسريب جدولات الآخ
     const { scheduleDownload, listSchedules, listSchedulesFor, cancelSchedule } =
       await import("../server/services/schedulerService.js");
     const owner = "user_owner_1";
-    const rec = scheduleDownload({
-      url: "https://example.com/owned",
+    const rec = await scheduleDownload({
+      url: "https://93.184.216.34/owned",
       runAt: new Date(Date.now() + 864e5).toISOString(),
       userId: owner,
     });
@@ -267,29 +263,29 @@ describe("جدولة — عزل الملكية (تسريب جدولات الآخ
     expect(await cancelSchedule(rec.id, owner)).toBe(true);
   });
 
-  it("مهمة بلا مالك تبقى متاحة للضيف (سلوك التحميل العام)", async () => {
-    const { scheduleDownload, listSchedulesFor, cancelSchedule } =
+  it("مهمة بلا مالك لا تظهر للضيف ولا يُلغيها", async () => {
+    const { scheduleDownload, listSchedules, listSchedulesFor, cancelSchedule } =
       await import("../server/services/schedulerService.js");
-    const rec = scheduleDownload({
-      url: "https://example.com/guest",
+    const rec = await scheduleDownload({
+      url: "https://93.184.216.34/legacy",
       runAt: new Date(Date.now() + 864e5).toISOString(),
     });
-    expect(listSchedulesFor("").some((r) => r.id === rec.id)).toBe(true);
-    expect(await cancelSchedule(rec.id, "")).toBe(true);
+    expect(listSchedulesFor("").some((r) => r.id === rec.id)).toBe(false);
+    expect(await cancelSchedule(rec.id, "")).toBe(false);
+    expect(await cancelSchedule(rec.id, "someone_else")).toBe(false);
+    // الأدمن وحده يملك صلاحية المهام القديمة بلا مالك
+    expect(listSchedules().some((r) => r.id === rec.id)).toBe(true);
+    expect(await cancelSchedule(rec.id)).toBe(true);
   });
 });
 
-describe("سجل التحميلات — سجل المستخدم وحده", () => {
-  it("getHistoryForUser لا يخلط بين مستخدمين", async () => {
-    const { db } = await import("../server/services/db.js");
-    await db.logHistory({ url: "https://example.com/a", title: "A", userId: "u1" });
-    await db.logHistory({ url: "https://example.com/b", title: "B", userId: "u2" });
-    const u1 = await db.getHistoryForUser("u1");
-    const u2 = await db.getHistoryForUser("u2");
-    expect(u1.every((h) => h.userId === "u1")).toBe(true);
-    expect(u1.some((h) => h.url.includes("/b"))).toBe(false);
-    expect(u2.some((h) => h.url.includes("/b"))).toBe(true);
-    expect((await db.getHistoryForUser("ghost")).length).toBe(0);
-    expect((await db.getHistoryForUser(null)).length).toBe(0);
+describe("سجل التحميلات — محلي فقط", () => {
+  it("صفحة History لا تستورد سجل الخادم المركزي", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/pages/History.jsx", "utf8");
+    expect(src).not.toContain("getHistory");
+    expect(src).toContain("vv-history");
+    const api = readFileSync("src/services/api.js", "utf8");
+    expect(api).not.toContain("/api/history");
   });
 });

@@ -1,13 +1,15 @@
-// Admin API client — يستخدم vv-admin-token
+// Admin API client — توكن الأدمن وحده، في sessionStorage (يمسح بإغلاق التبويب).
+// الجمهور ضيوف بلا توكنات؛ هذا التوكن منفصل بسر ADMIN_JWT_SECRET.
 const BASE = import.meta.env.VITE_API_URL || "";
 const KEY = "vv-admin-token";
-// ⚠️ القراءة المباشرة كانت ترمي في Safari خاص/وضع التصفح الخاص
+
+// القراءة المباشرة كانت ترمي في Safari خاص/وضع التصفح الخاص
 // ⇒ كل نداءات الأدمن تفشل بـ "تعذّر الاتصال" بدل 401.
 const token = () => {
-  try { return localStorage.getItem(KEY) || ""; } catch { return ""; }
+  try { return sessionStorage.getItem(KEY) || ""; } catch { return ""; }
 };
 const clearToken = () => {
-  try { localStorage.removeItem(KEY); } catch { /* لا شيء */ }
+  try { sessionStorage.removeItem(KEY); } catch { /* لا شيء */ }
 };
 
 function friendly(status, serverMsg) {
@@ -38,7 +40,7 @@ async function areq(path, options = {}) {
   }
   if (!res.ok) {
     const e = await safeJson(res);
-    // ⏱ توكن منتهٍ/ملغى ⇒ لا نتركه في التخزين، وإلا كل محاولة تعيد 401
+    //توكن منتهٍ/ملغى ⇒ لا نتركه في التخزين، وإلا كل محاولة تعيد 401
     if (res.status === 401) clearToken();
     const err = new Error(friendly(res.status, e.error));
     err.status = res.status;
@@ -49,7 +51,6 @@ async function areq(path, options = {}) {
 
 /** توحيد أشكال الردود الآتية كمصفوفة أو { items } أو { data } */
 const asArray = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : Array.isArray(v?.data) ? v.data : []);
-/** توحيد الكائنات وتفادي null */
 const asObject = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
 export const adminLogin = (email, password) =>
@@ -57,15 +58,8 @@ export const adminLogin = (email, password) =>
 export const adminLogout = () => clearToken();
 export const isAdmin = () => !!token();
 
+// إحصائيات حية من ذاكرة الخادم فقط — لا سجل تحميلات مركزي.
 export const adminStats = () => areq("/stats").then(asObject);
 export const adminJobs = () => areq("/jobs").then(asArray);
-// ⚠️ limit يُرسل كما هو ⇒ /recent?limit=999999 يملأ الذاكرة (السيرفر صار يحدّه 1000)
-export const adminRecent = (limit = 100) =>
-  areq(`/recent?limit=${encodeURIComponent(Math.min(Math.max(Number(limit) || 100, 1), 1000))}`).then(asArray);
-
-export const adminUsers = () => areq("/users").then(asArray);
-export const adminCreateUser = (d) => areq("/users", { method: "POST", body: JSON.stringify(d) });
-// ⌗ encodeURIComponent: المعرّفات معرّفات نصية وقد تحتوي محارف محجوزة
-export const adminDeleteUser = (id) => areq(`/users/${encodeURIComponent(id)}`, { method: "DELETE" });
-export const adminSetPlan = (id, plan) =>
-  areq(`/users/${encodeURIComponent(id)}/plan`, { method: "PATCH", body: JSON.stringify({ plan }) });
+export const adminSchedules = () => areq("/schedules").then(asArray);
+export const adminMessages = () => areq("/messages").then(asArray);

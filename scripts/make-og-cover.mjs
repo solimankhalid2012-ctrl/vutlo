@@ -1,7 +1,7 @@
 /**
  * توليد public/og-cover.png (1200×630) — صورة المشاركة الاجتماعية.
  *
- * ⚠️ لماذا سكربت لا ملف جاهز: index.html كان يشير إلى /og-cover.png
+ *لماذا سكربت لا ملف جاهز: index.html كان يشير إلى /og-cover.png
  * والملف غير موجود ⇒ كل مشاركة على X/WhatsApp/Telegram بلا صورة،
  * وconsole 404 عند كل تحميل للصفحة.
  *
@@ -64,4 +64,4 @@ const png = encodePng(W, H, shade);
 
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, png);
-console.log(`✔ og-cover.png written: ${W}×${H}, ${(png.length / 1024).toFixed(1)} KB`);
+console.log(`og-cover.png written: ${W}×${H}, ${(png.length / 1024).toFixed(1)} KB`);

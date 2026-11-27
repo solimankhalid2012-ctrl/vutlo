@@ -49,7 +49,7 @@ model ScheduledTask {
   status    String   @default("pending")
   jobId     String?
   error     String?
-  // 🔐 مالك المهمة: يمنع أي زائر من رؤية/إلغاء جدولات غيره
+  // مالك المهمة: يمنع أي زائر من رؤية/إلغاء جدولات غيره
   userId    String?
   createdAt DateTime @default(now())
 
@@ -59,7 +59,7 @@ model ScheduledTask {
 }
 
 model Rating {
-  // 🔢 معرّف المتصفح (uuid يولّده العميل في localStorage) ⇒ صوت واحد لكل متصفح
+  // معرّف المتصفح (uuid يولّده العميل في localStorage) ⇒ صوت واحد لكل متصفح
   clientId  String   @id
   stars     Int      // 1..5 — التحقق من الحدود في التطبيق قبل الحفظ
   createdAt DateTime @default(now())

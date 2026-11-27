@@ -39,11 +39,11 @@ console.log(`\nimg-src:    ${img}`);
 console.log(`media-src:  ${media}`);
 console.log(
   "رؤوس الأمان:\n" +
-  `  HSTS:  ${res.headers.get("strict-transport-security") || "❌ غائب"}\n` +
-  `  nosniff: ${res.headers.get("x-content-type-options") || "❌ غائب"}\n` +
-  `  Referrer-Policy: ${res.headers.get("referrer-policy") || "❌ غائب"}\n` +
-  `  X-Frame-Options: ${res.headers.get("x-frame-options") || "❌ غائب"}\n` +
-  `  X-Powered-By: ${res.headers.has("x-powered-by") ? "⚠️ مكشوف" : "مخفٍّ ✅"}\n`
+  `  HSTS:  ${res.headers.get("strict-transport-security") || "غائب"}\n` +
+  `  nosniff: ${res.headers.get("x-content-type-options") || "غائب"}\n` +
+  `  Referrer-Policy: ${res.headers.get("referrer-policy") || "غائب"}\n` +
+  `  X-Frame-Options: ${res.headers.get("x-frame-options") || "غائب"}\n` +
+  `  X-Powered-By: ${res.headers.has("x-powered-by") ? "مكشوف" : "مخفٍّ"}\n`
 );
 
 const checks = [

@@ -3,7 +3,7 @@ export const isValidUrl = (u = "") => {
   const raw = String(u).trim();
   if (!raw) return false;
   try {
-    // ⚠️ raw.startsWith("http") حسّاس لحالة الأحرف ⇒ "HTTP://x.com" كانت تُعامل
+    //raw.startsWith("http") حسّاس لحالة الأحرف ⇒ "HTTP://x.com" كانت تُعامل
     // كنص بلا بروتوكول وتُضاف له "https://" فتصير رابطاً مشوّهاً.
     const withProto = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
     const x = new URL(withProto);

@@ -58,7 +58,7 @@ function resolveSecret(name, { required = true, autoGenerate = true } = {}) {
     if (required && autoGenerate) {
       const generated = generateSecret();
       console.warn(
-        `[security] ⚠️  ${name} غير مضبوط/ضعيف — وُلّد مفتاح عشوائي لهذه الجلسة فقط.\n` +
+        `[security] ${name} غير مضبوط/ضعيف — وُلّد مفتاح عشوائي لهذه الجلسة فقط.\n` +
         `          أي توكنات ستبطل عند إعادة التشغيل. ضعه في .env للإنتاج.`
       );
       return generated;
@@ -68,9 +68,20 @@ function resolveSecret(name, { required = true, autoGenerate = true } = {}) {
   return raw.trim();
 }
 
-/** السر الوحيد لكل التوكنات (مستخدم ومدير) */
+/** سر عام احتياطي (مسموح به قديماً) — لا يُصدر أي توكن مستخدم بعد الآن */
 export const JWT_SECRET = resolveSecret("JWT_SECRET");
 export const JWT_ALG = "HS256";
+
+/** سر مستقل لتوكن الأدمن: لا يتأثر بأي سر عام أو تغييرات في الواجهة.
+ *  التطوير يسمح بالارتداد إلى JWT_SECRET؛ الإنتاج يرفض ذلك تماماً. */
+const adminSecretRaw = (process.env.ADMIN_JWT_SECRET || "").trim();
+if (isProd && isWeak(adminSecretRaw)) {
+  throw new Error(
+    "[security] ADMIN_JWT_SECRET مفقود أو ضعيف: توكن الأدمن يحتاج سراً مستقلاً " +
+    "بطول 32+ حرفاً عشوائياً، منفصلاً عن JWT_SECRET."
+  );
+}
+export const ADMIN_JWT_SECRET = adminSecretRaw || JWT_SECRET;
 
 /** سر موقع الأدمن — مُجزّأ في .env عبر ADMIN_PASS_HASH (الأفضل) أو ADMIN_PASS (تطوير) */
 const passHash = (process.env.ADMIN_PASS_HASH || "").trim();
@@ -112,6 +123,7 @@ export const FORBIDDEN_SECRETS = FORBIDDEN;
 export function securityReport() {
   const weak = [];
   if (isWeak(process.env.JWT_SECRET)) weak.push("JWT_SECRET");
+  if (isWeak(adminSecretRaw)) weak.push("ADMIN_JWT_SECRET (مستقل)");
   if (!ADMIN_PASS_HASH && (!ADMIN_PASS_PLAIN || ADMIN_PASS_PLAIN.length < 8)) weak.push("ADMIN_PASS");
   if (!TELEGRAM_TOKEN) weak.push("TELEGRAM_BOT_TOKEN");
   if (!WHATSAPP_VERIFY_TOKEN) weak.push("WHATSAPP_VERIFY_TOKEN");

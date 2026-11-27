@@ -62,59 +62,59 @@ export async function handleTelegramUpdate(update) {
   if (text === "/start") {
     await say(
       chatId,
-      "👋 أهلاً بك في Vutlo Bot\n\nأرسل رابط أي فيديو (YouTube / TikTok / Instagram…) وسأجهّزه لك بجودة عالية وبدون علامة مائية ✨\n\nتابع المهمة بأمر: /job <رقم المهمة>"
+      "أهلاً بك في Vutlo Bot\n\nأرسل رابط فيديو من منصة معروفة (YouTube / TikTok / Instagram…) وسأجهّزه لك بالجودة التي يوفرها المصدر\n\nتابع المهمة بأمر: /job <رقم المهمة>"
     );
     return { ok: true };
   }
 
-  // 📊 متابعة مهمة — للمالك فقط (المعرّفات عشوائية لكن الخطوة لا تُترك للعابثين)
+  //متابعة مهمة — للمالك فقط (المعرّفات عشوائية لكن الخطوة لا تُترك للعابثين)
   const jobCmd = text.match(/^\/job\s+(\S+)$/);
   if (jobCmd) {
     const jobId = jobCmd[1];
     if (chatJobs.get(jobId) !== chatId) {
-      await say(chatId, "🔒 لا أملك هذه المهمة — أرسل الرابط من جديد.");
+      await say(chatId, "لا أملك هذه المهمة — أرسل الرابط من جديد.");
       return { ok: true, denied: true };
     }
     const j = getJob(jobId);
     if (!j) {
-      await say(chatId, "⌛ انتهت صلاحية المهمة.");
+      await say(chatId, "انتهت صلاحية المهمة.");
       return { ok: true };
     }
-    if (j.status === "done") await say(chatId, `✅ انتهى التحميل: ${j.fileUrl || "—"}`);
-    else if (j.status === "error") await say(chatId, "❌ فشل التحميل — جرّب رابطاً آخر.");
-    else await say(chatId, `⏳ ${Math.round(j.progress || 0)}% — ${j.stage || "downloading"}`);
+    if (j.status === "done") await say(chatId, `انتهى التحميل: ${j.fileUrl || "—"}`);
+    else if (j.status === "error") await say(chatId, "فشل التحميل — جرّب رابطاً آخر.");
+    else await say(chatId, `${Math.round(j.progress || 0)}% — ${j.stage || "downloading"}`);
     return { ok: true };
   }
 
   if (!chatAllowed(chatId)) {
-    await say(chatId, "⛔ هذا البوت مغلق حالياً — تواصل عبر support@vutlo.com");
+    await say(chatId, "هذا البوت مغلق حالياً — تواصل عبر support@vutlo.com");
     return { ok: true, blocked: true };
   }
   if (!withinLimit(chatId)) {
-    await say(chatId, "🐌 طلبات كثيرة منك — انتظر دقيقة ثم أعد المحاولة.");
+    await say(chatId, "طلبات كثيرة منك — انتظر دقيقة ثم أعد المحاولة.");
     return { ok: true, throttled: true };
   }
 
   const link = (text.match(/https?:\/\/\S+/) || [])[0];
   if (!link) {
-    await say(chatId, "🔗 أرسل رابط فيديو صالحاً من فضلك.");
+    await say(chatId, "أرسل رابط فيديو صالحاً من فضلك.");
     return { ok: true };
   }
 
-  await say(chatId, "⏳ نحلّل الرابط…");
+  await say(chatId, "نحلّل الرابط…");
   try {
     const info = await getVideoInfo(link);
     const job = await queueDownload(link, { quality: "1080p", format: "mp4" });
     chatJobs.set(job.jobId, chatId);
     await say(
       chatId,
-      `🎬 ${info.title}\n⏱ المدة: ${info.duration}\n👤 ${info.uploader || "—"}\n\n⬇ بدأ التحميل\nتابع التقدم: /job ${job.jobId}`
+      `${info.title}\nالمدة: ${info.duration}\n${info.uploader || "—"}\n\nبدأ التحميل\nتابع التقدم: /job ${job.jobId}`
     );
     return { ok: true, jobId: job.jobId };
   } catch (e) {
-    // ⚠️ ما كان خطأً (رابط خاص/محجوب) مفيد للمستخدم، وما كان خطأ داخلياً لا يُكشف
+    //ما كان خطأً (رابط خاص/محجوب) مفيد للمستخدم، وما كان خطأ داخلياً لا يُكشف
     console.error("[telegram]", e?.message || e);
-    await say(chatId, e?.expose ? `⚠️ ${e.message}` : "⚠️ تعذّر معالجة الرابط — جرّب رابطاً عاماً آخر.");
+    await say(chatId, e?.expose ? `${e.message}` : "تعذّر معالجة الرابط — جرّب رابطاً عاماً آخر.");
     return { ok: false };
   }
 }

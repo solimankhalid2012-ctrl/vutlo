@@ -88,6 +88,8 @@ ENV_FILE="$APP_DIR/.env"
 if [ ! -f "$ENV_FILE" ]; then
   log "توليد مفاتيح .env"
   JWT=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+  # سر منفصل لتوكن الأدمن وحده — لا يُشارك JWT_SECRET ولا أي توكن عام
+  ADMIN_JWT=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 
   read -s -p "كلمة مرور المشرف (8+ أحرف): " ADMIN_PW; echo
   [ "${#ADMIN_PW}" -ge 8 ] || { echo "[!] أقصر من 8 أحرف." >&2; exit 1; }
@@ -116,6 +118,7 @@ NODE
     echo "PORT=4001"
     echo "TRUST_PROXY=1"
     echo "JWT_SECRET=$JWT"
+    echo "ADMIN_JWT_SECRET=$ADMIN_JWT"
     echo "ADMIN_PASS_HASH=$HASH"
     echo "ADMIN_EMAIL=$ADMIN_MAIL"
     echo "DOWNLOAD_DIR=$APP_DIR/downloads"
@@ -225,7 +228,7 @@ echo
 echo "─────────────────────────────────────────────────────────"
 echo "  موقعك متاح الآن:  ${BASE:-http://$PUB_IP}"
 echo "  لوحة الأدمن:     /admin   (البريد: $ADMIN_MAIL)"
-echo "  الأسرار في:      $ENV_FILE (JWT_SECRET + ADMIN_PASS_HASH)"
+echo "  الأسرار في:      $ENV_FILE (JWT_SECRET + ADMIN_JWT_SECRET + ADMIN_PASS_HASH)"
 echo "  ملفات التحميل:   $APP_DIR/downloads  (باقية على القرص)"
 echo "─────────────────────────────────────────────────────────"
 echo "  ملاحظات:"

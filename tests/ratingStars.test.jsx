@@ -1,5 +1,5 @@
 /**
- * ⭐ نجوم التقييم — RatingStars + CSS المحدد حرفياً
+ *نجوم التقييم — RatingStars + CSS المحدد حرفياً
  *
  * الحراسة هنا twofold:
  * 1) البنية كما طلبها المستخدم بالضبط: 5 input[name=rating] بالترتيب 5→1،
@@ -21,7 +21,7 @@ const POINTS = "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02
 let host = null;
 let root = null;
 
-describe("نجوم التقييم ⭐", () => {
+describe("نجوم التقييم", () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(window.navigator, "language", { value: "ar", configurable: true });

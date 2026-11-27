@@ -1,14 +1,17 @@
 // ─────────────────────────────────────────────
-// schedulerService — جدولة التحميلات (⏰ Download Scheduler)
+// schedulerService — جدولة التحميلات (Download Scheduler)
 // مؤقّتات في الذاكرة + ثبات في قاعدة البيانات (حتى لا تضيع بعد
 // إعادة تشغيل السيرفر). تُعاد تسليح المهام المعلّقة تلقائياً عند الإقلاع.
 // ─────────────────────────────────────────────
-import { queueDownload } from "./ytdlpService.js";
+import { assertUrl, queueDownload } from "./ytdlpService.js";
 import { db } from "./db.js";
 
 const schedules = new Map();
+const idempotency = new Map();
 const MAX_FUTURE = 1000 * 60 * 60 * 24 * 30; // حتى 30 يوماً
 const MAX_TIMEOUT = 2 ** 31 - 1; // أقصى delay يقبله setTimeout (~24.8 يوماً)
+const MAX_PENDING_PER_GUEST = 20;
+const IDEM_TTL = 1000 * 60 * 10;
 
 /** خطأ إدخال مكتوب بيدنا ⇒ آمن للعرض (expose) مع 400 */
 const schedError = (message) => {
@@ -18,24 +21,45 @@ const schedError = (message) => {
   return e;
 };
 
-/** جدولة تحميل لوقت لاحق — تُنفّذ تلقائياً عبر queueDownload */
-export function scheduleDownload({ url, runAt, options = {}, userId = null }) {
+/** جدولة تحميل لوقت لاحق — تُنفّذ تلقائياً عبر queueDownload.
+ *  SEC-01: التحقق من الرابط/SSRF هنا قبل إنشاء أي سجل، لا عند التنفيذ. */
+export async function scheduleDownload({ url, runAt, options = {}, userId = null, idempotencyKey = null }) {
   if (!url || typeof url !== "string") throw schedError("رابط مفقود");
   if (url.length > 2048) throw schedError("الرابط طويل جداً");
+  const safeUrl = await assertUrl(url); // يرفض not-a-url و127.0.0.1 فوراً
   const at = new Date(runAt).getTime();
   if (!Number.isFinite(at)) throw schedError("وقت غير صالح (ISO datetime)");
   const delay = at - Date.now();
   if (delay <= 0) throw schedError("اختر وقتاً في المستقبل");
   if (delay > MAX_FUTURE) throw schedError("الحد الأقصى 30 يوماً");
 
+  const pending = [...schedules.values()].filter((r) => r.userId === userId && r.status === "pending").length;
+  if (pending >= MAX_PENDING_PER_GUEST) throw schedError(`الحد الأقصى ${MAX_PENDING_PER_GUEST} جدولة معلّقة`);
+
+  const key = idempotencyKey ? String(idempotencyKey).slice(0, 128) : "";
+  const idemId = key ? `${userId || ""}|${key}` : "";
+  if (idemId) {
+    const prior = idempotency.get(idemId);
+    if (prior && prior.expires > Date.now()) {
+      const existing = schedules.get(prior.id);
+      if (existing) return publicRec(existing);
+    }
+    idempotency.delete(idemId);
+  }
+
   const id = `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const rec = {
-    id, url, runAt: new Date(at).toISOString(), options, userId,
+    id, url: safeUrl, runAt: new Date(at).toISOString(), options, userId,
+    ...(key ? { idempotencyKey: key } : {}),
     status: "pending", jobId: null, error: null, createdAt: Date.now(),
   };
   schedules.set(id, rec);
+  if (idemId) idempotency.set(idemId, { id, expires: Date.now() + IDEM_TTL });
   arm(rec);
-  db.addSchedule(rec).catch(() => {}); // الحفظ لا يمنع الجدولة
+  db.addSchedule(rec).catch((err) => {
+    // لا نبتلع الفشل بصمت بعد الآن: المهمة موجودة في الذاكرة لكنها لن تنجو من إعادة تشغيل.
+    console.error("[scheduler] تعذّر حفظ جدولة في القاعدة:", err?.message || err);
+  });
   return publicRec(rec);
 }
 
@@ -55,7 +79,7 @@ async function fire(rec) {
   rec.status = "running";
   db.updateSchedule(rec.id, { status: "running" }).catch(() => {});
   try {
-    // ⚠️ كان بلا userId ⇒ المهمة المنفَّذة تصير "ضيف" فيرفض صاحبها متابعتها (403)
+    // نمرّر معرّف تبويب الضيف حتى يستطيع صاحبه متابعة المهمة الناتجة فقط.
     const job = await queueDownload(rec.url, { ...rec.options, userId: rec.userId || null });
     rec.jobId = job.jobId;
     rec.status = "done";
@@ -74,14 +98,14 @@ async function fire(rec) {
  */
 export async function cancelSchedule(id, userId = undefined) {
   const rec = schedules.get(id);
-  // ⚠️ كان فحص الملكية يقفز تماماً إن لم تكن المهمة في الذاكرة، أي لكل مهمة
+  //كان فحص الملكية يقفز تماماً إن لم تكن المهمة في الذاكرة، أي لكل مهمة
   // محفوظة من جلسة سابقة انتهت أو كانت منتهية أصلاً ⇒ أي زائر يمرّر معرّفاً
   // صادراً فيعلّم جدولة مستخدم آخر "ملغاة" (IDOR + كاشف وجود بالمعرّف).
   // نبحث في القاعدة عند غيابه عن الذاكرة ونطبّق قاعدة الملكية نفسها:
-  // المالك، أو الأدمن (userId === undefined)، أو مهمة بلا مالك.
+  // صاحب التبويب فقط، أو الأدمن (userId === undefined). لا استثناء للمهام بلا مالك.
   const known = rec ?? (await db.listSchedules().catch(() => [])).find((r) => r.id === id) ?? null;
   if (!known) return false; // غير موجودة إطلاقاً ⇒ لا نكتب شيئاً (fail-closed)
-  if (userId !== undefined && known.userId && known.userId !== userId) return false;
+  if (userId !== undefined && known.userId !== userId) return false;
   if (rec) {
     if (rec.timer) clearTimeout(rec.timer);
     rec.timer = null;
@@ -98,18 +122,19 @@ export function listSchedules() {
 }
 
 /**
- * 🔐 جدولات مستخدم واحد — تستعملها /api/schedules.
- * الضيف (userId فارغ) يرى فقط المهام التي بلا مالك.
- * ملاحظة: listSchedules() بلا وسيط تبقى للجميع (للإدارة والاستعادة).
+ * جدولات تبويب ضيف واحد — تستعملها /api/schedules.
+ * userId هنا هو معرّف الضيف في sessionStorage (لا حساب)، والمهام بلا مالك
+ * لا تُعرض لأحد سوى الأدمن عبر listSchedules().
  */
-export function listSchedulesFor(userId) {
+export function listSchedulesFor(guestOwnerId) {
+  if (!guestOwnerId) return [];
   return [...schedules.values()]
     .map(publicRec)
-    .filter((r) => !r.userId || r.userId === userId);
+    .filter((r) => r.userId === guestOwnerId);
 }
 
 /**
- * 🔄 استعادة المهام المعلّقة بعد إعادة تشغيل السيرفر:
+ *استعادة المهام المعلّقة بعد إعادة تشغيل السيرفر:
  * نقرأها من القاعدة ونعيد تسليح مؤقّتاتها. ما مضى موعده يُنفَّذ فوراً.
  */
 export async function restoreSchedules() {
@@ -118,8 +143,16 @@ export async function restoreSchedules() {
   if (!pending.length) return 0;
   for (const r of pending) {
     const rec = { ...r, timer: null };
-    schedules.set(rec.id, rec);
-    arm(rec);
+    try {
+      // سجل قديم من قبل الإصلاح قد يحوي رابطاً داخلياً/غير صالح ⇒ لا يُنفَّذ.
+      rec.url = await assertUrl(rec.url);
+      schedules.set(rec.id, rec);
+      arm(rec);
+    } catch (e) {
+      rec.status = "error";
+      rec.error = `رابط غير صالح عند الاستعادة: ${e?.message || e}`;
+      db.updateSchedule(rec.id, { status: "error", error: rec.error }).catch(() => {});
+    }
   }
   console.log(`[scheduler] أُعيد تسليح ${pending.length} مهمة مجدولة بعد الإقلاع`);
   return pending.length;

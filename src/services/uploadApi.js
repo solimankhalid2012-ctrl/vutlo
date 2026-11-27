@@ -1,16 +1,13 @@
-// Public upload client — رفع برابط دائم + تحويل فيديو محلي إلى GIF
+// Public upload client — رفع برابط مؤقت + تحويل فيديو محلي إلى GIF
 //
-// ⚠️ لماذا XHR لا fetch؟ fetch لا يعطي حدثاً لتقدّم الرفع، فيظهر شريط
+//لماذا XHR لا fetch؟ fetch لا يعطي حدثاً لتقدّم الرفع، فيظهر شريط
 // التقدّم واقفاً عند 0% حتى ينتهي 200MB. XHR يمرّر onprogress بايت ببايت.
 const BASE = import.meta.env.VITE_API_URL || "";
 
-const authToken = () => {
-  try { return localStorage.getItem("vv-token") || ""; } catch { return ""; }
-};
+import { guestId } from "../utils/guest.js";
 
-/** سقوف الرفع كما يطبّقها الخادم (وإن أعادها /api/docs، لكن هذه نسخة محلية
- *  لعرض الحدّ قبل بدء الرفع — الخادم هو المرجع النهائي ويبقى هو من يفرض). */
-export const UPLOAD_LIMITS = { guest: 50 * 1048576, user: 200 * 1048576 };
+/** سقف واحد كما يطبّقه الخادم (لا حسابات). `user` باقٍ للتوافق مع كود قديم. */
+export const UPLOAD_LIMITS = { guest: 50 * 1048576, user: 50 * 1048576 };
 
 /** الرفع الفعلي — يحلّ بكائن الملف أو يرمي خطأً فيه status ورسالة الخادم */
 export function uploadFile(file, { onProgress, lang } = {}) {
@@ -20,8 +17,7 @@ export function uploadFile(file, { onProgress, lang } = {}) {
     // الاسم في ترويسة (URL-encoded) لا في query ⇒ لا سجلّ قابل للتلاعب
     xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name || "file"));
     if (file.type) xhr.setRequestHeader("Content-Type", file.type);
-    const t = authToken();
-    if (t) xhr.setRequestHeader("Authorization", `Bearer ${t}`);
+    xhr.setRequestHeader("X-Guest-Id", guestId());
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(Math.min(1, e.loaded / e.total));
@@ -55,16 +51,16 @@ const json = async (res, lang) => {
 /** تقرير المسح المخزّن (بلا بايتات) — لإعادة فتح الصفحة بلا رفع جديد */
 export const uploadMeta = (id, lang) =>
   fetch(`${BASE}/api/upload/${encodeURIComponent(id)}`, {
-    headers: authToken() ? { Authorization: `Bearer ${authToken()}` } : {},
+    headers: { "X-Guest-Id": guestId() },
   }).then((r) => json(r, lang));
 
-/** 🎞️ فيديو مرفوع ⇒ GIF برابط دائم */
+/**فيديو مرفوع ⇒ GIF برابط مؤقت */
 export const gifFromUpload = (id, gif, lang) =>
   fetch(`${BASE}/api/gif-local`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(authToken() ? { Authorization: `Bearer ${authToken()}` } : {}),
+      "X-Guest-Id": guestId(),
     },
     body: JSON.stringify({ id, gif }),
   }).then((r) => json(r, lang));

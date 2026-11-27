@@ -3,33 +3,33 @@
 // الهدف: كشف المنصة خلال < 500ms + استخراج IDs + اقتراح الجودة
 // ─────────────────────────────────────────────
 
-/** قائمة المنصات المدعومة (13 أساسية + دعم عام لـ 1000+ عبر yt-dlp) */
+/** قائمة المنصات المعروفة (13) + رابط عام يُمرَّر إلى yt-dlp */
 export const PLATFORMS = [
-  { id: "youtube", name: "YouTube", color: "#FF0000", icon: "▶️",
+  { id: "youtube", name: "YouTube", color: "#FF0000", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|m\.|music\.)?(youtube\.com\/(watch|shorts|live|embed|playlist)|youtu\.be\/)/i] },
-  { id: "tiktok", name: "TikTok", color: "#FE2C55", icon: "🎵",
+  { id: "tiktok", name: "TikTok", color: "#FE2C55", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|m\.|vm\.|vt\.)?tiktok\.com\//i] },
-  { id: "instagram", name: "Instagram", color: "#E1306C", icon: "📸",
+  { id: "instagram", name: "Instagram", color: "#E1306C", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.)?instagram\.com\/(reel|reels|p|tv|stories)\//i] },
-  { id: "facebook", name: "Facebook", color: "#1877F2", icon: "📘",
+  { id: "facebook", name: "Facebook", color: "#1877F2", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|m\.|web\.)?(facebook\.com|fb\.watch|fb\.com)\//i] },
   { id: "twitter", name: "X (Twitter)", color: "#E7E9EA", icon: "𝕏",
     patterns: [/^(https?:\/\/)?(www\.)?(twitter\.com|x\.com)\//i] },
-  { id: "vimeo", name: "Vimeo", color: "#1AB7EA", icon: "🎬",
+  { id: "vimeo", name: "Vimeo", color: "#1AB7EA", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|player\.)?vimeo\.com\//i] },
-  { id: "twitch", name: "Twitch", color: "#9146FF", icon: "🎮",
+  { id: "twitch", name: "Twitch", color: "#9146FF", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|m\.)?twitch\.tv\//i] },
-  { id: "reddit", name: "Reddit", color: "#FF4500", icon: "🤖",
+  { id: "reddit", name: "Reddit", color: "#FF4500", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|old\.|m\.)?reddit\.com\//i, /^(https?:\/\/)?v\.redd\.it\//i] },
-  { id: "pinterest", name: "Pinterest", color: "#E60023", icon: "📌",
+  { id: "pinterest", name: "Pinterest", color: "#E60023", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.)?pinterest\.[a-z.]+\/pin\//i] },
-  { id: "soundcloud", name: "SoundCloud", color: "#FF5500", icon: "🎧",
+  { id: "soundcloud", name: "SoundCloud", color: "#FF5500", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.|m\.)?(soundcloud\.com|on\.soundcloud\.com)\//i] },
-  { id: "dailymotion", name: "Dailymotion", color: "#00AAFF", icon: "📺",
+  { id: "dailymotion", name: "Dailymotion", color: "#00AAFF", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.)?(dailymotion\.com|dai\.ly)\//i] },
-  { id: "linkedin", name: "LinkedIn", color: "#0A66C2", icon: "💼",
+  { id: "linkedin", name: "LinkedIn", color: "#0A66C2", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.)?linkedin\.com\/(posts|feed|video)\//i] },
-  { id: "snapchat", name: "Snapchat", color: "#FFFC00", icon: "👻",
+  { id: "snapchat", name: "Snapchat", color: "#FFFC00", icon: "•",
     patterns: [/^(https?:\/\/)?(www\.)?snapchat\.com\//i, /^(https?:\/\/)?snap\.chat\//i] },
 ];
 
@@ -52,11 +52,11 @@ export function detectPlatform(url) {
       return { platform: p, ms: Math.round(ms * 100) / 100, isUrl, videoId: extractVideoId(clean, p.id) };
     }
   }
-  // fallback: رابط عام → yt-dlp يدعم 1000+ موقع
+  // fallback: رابط عام يُمرَّر إلى yt-dlp، فنجاحه رهن بدعم المصدر له
   const ms = (performance.now?.() ?? Date.now()) - t0;
   if (isUrl) {
     return {
-      platform: { id: "generic", name: "رابط عام (1000+ موقع)", color: "#0DBE68", icon: "🔗" },
+      platform: { id: "generic", name: "رابط عام عبر yt-dlp", color: "#0DBE68", icon: "•" },
       ms: Math.round(ms * 100) / 100, isUrl, videoId: null,
     };
   }
@@ -95,12 +95,13 @@ export function guessThumbnail(url, platformId, videoId) {
   return null; // الباقي يأتي من POST /api/info في الباكند
 }
 
-/** هل هذه المنصة تُزال علامتها المائية تلقائياً؟ */
-export function supportsNoWatermark(platformId) {
+/** المنصات التي نعرض لها شارة «جودة المصدر». الاسم القديم supportsNoWatermark
+ *  كان يوحي بإزالة العلامة المائية، بينما لا يوجد أي كود يفعل ذلك. */
+export function sourceQualityPlatform(platformId) {
   return ["tiktok", "instagram", "youtube", "twitter", "facebook"].includes(platformId);
 }
 
-/** مساعد AI: اقتراح أفضل جودة حسب نوع الشبكة (بسيط وقابل للتوسعة) */
+/** اقتراح جودة مناسبة حسب نوع الشبكة (قاعدة بسيطة، بلا مساعد AI). */
 export function suggestQuality({ saveData = false, effectiveType = "4g" } = {}) {
   if (saveData) return "720p";
   if (effectiveType === "slow-2g" || effectiveType === "2g") return "360p";

@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../../context/LangContext.jsx";
-import { useTheme } from "../../context/ThemeContext.jsx";
-import { currentUser, logoutUser, me, isLoggedIn } from "../../services/authApi.js";
 import { siteUrl } from "../../config/site.js";
 import { toolsLabel, TOOLS_EMOJI } from "../../config/tools.js";
 import { Logo } from "./Logo.jsx";
 import LanguageMenu from "./LanguageMenu.jsx";
+import ThemeToggle from "./ThemeToggle.jsx";
 
 /** أيقونة «فتح في تبويب جديد» — لا كوكب: كوكب قائمة اللغات مجاورها */
 const ExternalLink = () => (
@@ -21,9 +20,6 @@ const ExternalLink = () => (
 export default function Header() {
   const { t, lang } = useLang();
   const ar = lang === "ar";
-  const { theme, toggle } = useTheme();
-  const isDark = theme === "dark";
-  const nav = useNavigate();
   const { pathname } = useLocation();
   const NAV_ITEMS = [
     { path: "", key: "nav.home" },
@@ -33,7 +29,6 @@ export default function Header() {
   ];
   const isActive = (path) => (path === "" ? pathname === "/" : pathname.startsWith(path));
   const SITE = siteUrl();
-  const [user, setUser] = useState(() => currentUser());
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -43,28 +38,7 @@ export default function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // جلب بيانات المستخدم مرة واحدة فقط: بعد أول فشل نمسح التوكن حتى لا تتكرر الطلبات
-  useEffect(() => {
-    if (!isLoggedIn()) return;
-    let cancelled = false;
-    me()
-      .then((u) => {
-        if (cancelled) return;
-        setUser(u);
-        try { localStorage.setItem("vv-user", JSON.stringify(u)); } catch {}
-      })
-      .catch(() => {
-        if (cancelled) return;
-        // توكن منتهٍ/غير صالح — امسحه محلياً حتى لا يعيد المحاولة كل تحميل للصفحة
-        logoutUser();
-        setUser(null);
-      });
-    return () => { cancelled = true; };
-  }, []);
-
-  const out = () => { logoutUser(); setUser(null); nav("/"); setMobileOpen(false); };
-
-  // ⚠️ كان يبقى مفتوحاً عند تغيير المسار (فارغاً) ولا يُغلق بالـEscape ولا بالنقر خارجه
+  //كان يبقى مفتوحاً عند تغيير المسار (فارغاً) ولا يُغلق بالـEscape ولا بالنقر خارجه
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   useEffect(() => {
@@ -82,7 +56,7 @@ export default function Header() {
     };
   }, [mobileOpen]);
 
-  // ⚠️ يقفل التمرير خلف القائمة المفتوحة (iOS/Android)
+  //يقفل التمرير خلف القائمة المفتوحة (iOS/Android)
   useEffect(() => {
     if (!mobileOpen) return;
     const prev = document.body.style.overflow;
@@ -154,61 +128,13 @@ export default function Header() {
                 تُفتح بالـEscape ولا تُغلق بالنقر خارجها) */}
             <LanguageMenu variant="solid" alignEnd />
 
-            {/* Theme Switch — مقبض منزلق: أيقونة الوضع الحالي داخل المقبض، والأخرى في الطرف المقابل */}
-            <button
-              onClick={toggle}
-              role="switch"
-              aria-checked={isDark}
-              aria-label={isDark ? (ar ? "التبديل إلى الوضع النهاري" : "Switch to light mode") : (ar ? "التبديل إلى الوضع الليلي" : "Switch to dark mode")}
-              title={isDark ? (ar ? "نهاري" : "Light") : (ar ? "ليلي" : "Dark")}
-              className="theme-switch relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border border-emerald/30 bg-void-200 transition-colors duration-300 hover:border-emerald/60"
-            >
-              {/* أيقونة الوضع الآخر، باهتة، في الطرف المقابل */}
-              <span
-                className="theme-switch-target absolute top-1/2 -translate-y-1/2 text-[11px] leading-none opacity-45"
-                style={{ insetInlineEnd: 9 }}
-                aria-hidden="true"
-              >
-                {isDark ? "🌞" : "🌙"}
-              </span>
-              {/* المقبض + أيقونة الوضع الحالي */}
-              <span
-                className="theme-switch-knob absolute top-1 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-emerald to-emerald-dark text-[11px] leading-none shadow-[0_2px_10px_rgba(13,190,104,0.55)] transition-all duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
-                style={{ insetInlineStart: isDark ? 28 : 4 }}
-                aria-hidden="true"
-              >
-                {isDark ? "🌙" : "🌞"}
-              </span>
-            </button>
+            {/* مبدّل الوضع — مكوّن مستقل بحالات hover/focus واتجاه RTL صحيح */}
+            <ThemeToggle />
 
-            {/* User / Auth — مخفي تحت lg: الأزرار تتكرّر داخل قائمة ☰ (أسفل)،
-                وظهورها معاً كان يفيض الصف أفقياً على الجوال (نص الزر ينكسر
-                لثلاثة أسطر والشعار يخرج عن الشاشة). */}
-            <AnimatePresence mode="wait">
-              {user ? (
-                <motion.div
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  className="hidden items-center gap-2 lg:flex"
-                >
-                  <span className="hidden sm:block badge badge-gold">🏆 {user.points ?? 0}</span>
-                  <button onClick={out} className="p-2 rounded-xl border border-white/10 bg-white/5 text-white/70 hover:border-emerald/50 hover:bg-emerald/10 hover:text-emerald transition-all" title="Logout">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  className="hidden items-center gap-2 lg:flex"
-                >
-                  <Link to="/login" className="btn-ghost-sm">👤 {t("nav.login")}</Link>
-                  <Link to="/download" className="btn-primary-sm">⬇️ {t("nav.download")}</Link>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* لا يوجد دخول للجمهور: رابط واحد إلى حقوق بيانات الضيف */}
+            <div className="hidden items-center gap-2 lg:flex">
+              <Link to="/my-data" className="btn-ghost-sm">{t("nav.myData")}</Link>
+            </div>
 
             {/* Mobile Menu Button */}
             <button
@@ -248,29 +174,11 @@ export default function Header() {
                     {emoji ? `${emoji} ` : ""}{label ?? t(key)}
                   </Link>
                 ))}
-                {/* ⚠️ على الجوال كان زرّا الدخول والتحميل مخفيين (sm:block / sm فقط)
-                    ولا بديل عنهما في القائمة ⇒ لا سبيل لتسجيل الدخول على الجوال. */}
+                {/* رابط بيانات الضيف متاح على الجوال كما على سطح المكتب */}
                 <div className="mt-2 flex flex-col gap-2 border-t border-white/10 pt-3">
-                  {user ? (
-                    <>
-                      <span className="px-3 py-1 text-sm font-bold text-gold">🏆 {user.points ?? 0}</span>
-                      <button
-                        onClick={out}
-                        className="px-3 py-3 rounded-xl text-base font-bold text-red-300 hover:bg-red-500/10"
-                      >
-                        ⏻ {t("nav.logout") || "تسجيل الخروج"}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <Link to="/login" onClick={() => setMobileOpen(false)} className="px-3 py-3 rounded-xl text-base font-bold text-white/80 hover:bg-white/5">
-                        👤 {t("nav.login")}
-                      </Link>
-                      <Link to="/download" onClick={() => setMobileOpen(false)} className="btn-primary">
-                        ⬇️ {t("nav.download")}
-                      </Link>
-                    </>
-                  )}
+                  <Link to="/my-data" onClick={() => setMobileOpen(false)} className="px-3 py-3 rounded-xl text-base font-bold text-white/80 hover:bg-white/5">
+                    {t("nav.myData")}
+                  </Link>
                 </div>
               </div>
             </motion.div>

@@ -10,7 +10,7 @@ let prisma = null;
 let mode = "memory";
 
 const uid = (p) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-/* ⚠️ كان هنا حساب أدن مزيّف بكلمة سر فارغة ⇒ في وضع الذاكرة كان يكفي أي بريد
+/*كان هنا حساب أدن مزيّف بكلمة سر فارغة ⇒ في وضع الذاكرة كان يكفي أي بريد
    وكلمة فارغة لدخول كـadmin. كلمة سر الأدن الحقيقية تُدار عبر ADMIN_PASS_HASH
    في .env ولا علاقة لها بجدول المستخدمين. */
 const mem = {
@@ -52,7 +52,11 @@ const statsOf = (rows) => {
 
 export async function initDb() {
   const url = process.env.DATABASE_URL;
+  const isProd = process.env.NODE_ENV === "production";
   if (!url) {
+    // ARCH-01/SEC-03: السقوط إلى الذاكرة في الإنتاج يعني فقدان كل الجدولات
+    // والتقييمات عند أول إعادة تشغيل دون أن يعرف المشغّل. نفشل مغلقاً.
+    if (isProd) throw new Error("[db] DATABASE_URL مطلوب في الإنتاج — لا يعمل وضع الذاكرة هنا");
     console.log("[db] لا يوجد DATABASE_URL → وضع الذاكرة (البيانات مؤقتة!)");
     return;
   }
@@ -61,11 +65,13 @@ export async function initDb() {
     prisma = new PrismaClient();
     await prisma.$connect();
     mode = url.startsWith("file:") ? "sqlite" : "postgres";
-    console.log(`[db] Connected — ${mode.toUpperCase()} + Prisma ✅`);
-  } catch (e) {
+    console.log(`[db] Connected — ${mode.toUpperCase()} + Prisma`);
+  } catch {
+    // لا نطبع e.message: قد تحوي بيانات اعتماد DATABASE_URL.
+    if (isProd) throw new Error("[db] فشل الاتصال بقاعدة البيانات في الإنتاج — راجع DATABASE_URL دون طباعته");
     prisma = null;
     mode = "memory";
-    console.error("[db] فشل الاتصال بـPrisma → وضع الذاكرة:", e.message);
+    console.error("[db] فشل الاتصال بـPrisma → وضع الذاكرة (تفاصيل الخطأ محذوفة عمداً)");
   }
 }
 
@@ -84,12 +90,12 @@ export const db = {
             url: e.url, title: e.title || "", thumbnail: e.thumbnail || "",
             format: e.format || "", quality: e.quality || "",
             kind: e.kind || "preview", status: e.status || "done",
-            userId: e.userId || null, // 👤 لازم لعزل سجل كل مستخدم
+            userId: e.userId || null, //لازم لعزل سجل كل مستخدم
           },
         });
         return;
       } catch (err) {
-        // ⚠️ كان يُبتلع بصمت ⇒ السجل يضيع دون أي أثر
+        //كان يُبتلع بصمت ⇒ السجل يضيع دون أي أثر
         console.error("[db] logHistory:", err?.message || err);
         return;
       }
@@ -143,7 +149,7 @@ export const db = {
   async createUser({ email, password = "", role = "user", plan = "free", age = null }) {
     const mail = validateEmail(email);
     if (!mail.ok) throw dbError(mail.error);
-    // ⚠️ بدون تحقق كان بإمكان الأدن (أو أي نداء داخلي) إنشاء حساب بكلمة سر فارغة
+    //بدون تحقق كان بإمكان الأدن (أو أي نداء داخلي) إنشاء حساب بكلمة سر فارغة
     const pw = validatePassword(password);
     if (!pw.ok) throw dbError(pw.error);
     if (!["user", "admin"].includes(role)) throw dbError("دور غير صالح");
@@ -204,21 +210,26 @@ export const db = {
     const { password, ...pub } = u;
     return withPassword ? { ...pub, password } : pub;
   },
-  async findUserById(id) {
+  async findUserById(id, withPassword = false) {
     if (!id) return null;
     if (prisma) {
       try {
         const u = await prisma.user.findUnique({ where: { id } });
-        return u ? { id: u.id, email: u.email, role: u.role, points: u.points, plan: u.plan || "free", age: u.age ?? null } : null;
+        if (!u) return null;
+        const pub = {
+          id: u.id, email: u.email, role: u.role, points: u.points,
+          plan: u.plan || "free", age: u.age ?? null, createdAt: u.createdAt.toISOString(),
+        };
+        return withPassword ? { ...pub, password: u.password } : pub;
       } catch { return null; }
     }
-    // ⚠️ كان يعيد كائن الذاكرة كاملاً ⇒ hash الكلمة ينتقل لأي مستدعٍ (تسريب عرضي)
+    //كان يعيد كائن الذاكرة كاملاً ⇒ hash الكلمة ينتقل لأي مستدعٍ (تسريب عرضي)
     const u = mem.users.find((x) => x.id === id);
     if (!u) return null;
     const { password: _pw, ...pub } = u;
-    return pub;
+    return withPassword ? { ...pub, password: _pw } : pub;
   },
-  /** 💎 ترقية/تخفيض الخطة (free | pro) — تُدار من لوحة الأدمن */
+  /**ترقية/تخفيض الخطة (free | pro) — تُدار من لوحة الأدمن */
   async setUserPlan(id, plan) {
     if (!["free", "pro"].includes(plan)) throw dbError("خطة غير صالحة");
     if (prisma) {
@@ -229,7 +240,7 @@ export const db = {
     u.plan = plan;
     return true;
   },
-  /** 🏆 إضافة نقاط */
+  /**إضافة نقاط */
   async addPoints(id, n) {
     if (prisma) {
       try {
@@ -243,7 +254,7 @@ export const db = {
     return u.points;
   },
 
-  // ── ⏰ المهام المجدولة ──
+  // ──المهام المجدولة ──
   async addSchedule(rec) {
     if (prisma) {
       try {
@@ -257,7 +268,7 @@ export const db = {
         return true;
       } catch { return false; }
     }
-    mem.schedules.push({ ...rec, timer: undefined });
+    mem.schedules.push({ ...rec, createdAt: rec.createdAt || Date.now(), timer: undefined });
     return true;
   },
   async updateSchedule(id, patch) {
@@ -301,7 +312,7 @@ export const db = {
     return mem.schedules.length < n;
   },
 
-  // ── ⭐ التقييمات ──
+  // ──التقييمات ──
   /** إحصاء التقييمات: المتوسط + العدد + التوزيع 1..5 (يعمل في الوضعين) */
   async ratingStats() {
     if (prisma) {
@@ -338,16 +349,123 @@ export const db = {
     }
     const row = mem.ratings.find((r) => r.clientId === id);
     if (row) row.stars = n;
-    else mem.ratings.unshift({ clientId: id, stars: n });
+    else mem.ratings.unshift({ clientId: id, stars: n, createdAt: Date.now() });
     if (mem.ratings.length > 5000) mem.ratings.length = 5000;
     return statsOf(mem.ratings);
   },
-  /** حذف صوت معين — للاختبارات حتى لا يتلوّث الإحصاء الحقيقي */
+  /** حذف صوت معين — حق سحب التقييم + الاختبارات */
   async deleteRating(clientId) {
     const id = String(clientId || "");
     if (prisma) { try { await prisma.rating.delete({ where: { clientId: id } }); return true; } catch { return false; } }
     const n = mem.ratings.length;
     mem.ratings = mem.ratings.filter((r) => r.clientId !== id);
     return mem.ratings.length < n;
+  },
+
+  // ── حقوق البيانات (تصدير / تصحيح / حذف / استبقاء) ──
+  /** كل بيانات المستخدم القابلة للتصدير بصيغة JSON */
+  async getAccountData(userId) {
+    if (!userId) return null;
+    const u = await this.findUserById(userId);
+    if (!u) return null;
+    const downloads = await this.getHistoryForUser(userId, 10000);
+    const schedules = (await this.listSchedules()).filter((s) => s.userId === userId);
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: {
+        id: u.id, email: u.email, age: u.age ?? null, role: u.role,
+        plan: u.plan || "free", points: u.points,
+        createdAt: u.createdAt ?? null,
+      },
+      downloads,
+      scheduledTasks: schedules,
+      note: "التقييم مرتبط بمعرّف المتصفح لا بالحساب؛ سحبه يتم من صفحة بياناتي.",
+    };
+  },
+
+  /** تصحيح البريد والعمر (المادة 16 GDPR) — يتحقق من التفرد هنا أيضاً */
+  async updateProfile(id, patch = {}) {
+    const data = {};
+    if (patch.email !== undefined) {
+      const mail = validateEmail(patch.email);
+      if (!mail.ok) throw dbError(mail.error);
+      data.email = mail.email;
+    }
+    if (patch.age !== undefined) {
+      const n = Number(patch.age);
+      if (!Number.isInteger(n) || n < 13 || n > 120) throw dbError("العمر يجب أن يكون بين 13 و 120");
+      data.age = n;
+    }
+    if (!Object.keys(data).length) return this.findUserById(id);
+    if (prisma) {
+      try {
+        const u = await prisma.user.update({ where: { id }, data });
+        return { id: u.id, email: u.email, age: u.age ?? null, role: u.role, plan: u.plan || "free", points: u.points };
+      } catch (e) {
+        if (/unique|already exists/i.test(String(e?.message))) throw dbError("البريد مسجّل مسبقاً", 409);
+        console.error("[db] updateProfile:", e?.message || e);
+        throw dbError("تعذّر تحديث البيانات", 500);
+      }
+    }
+    const u = mem.users.find((x) => x.id === id);
+    if (!u) return null;
+    if (data.email && mem.users.some((x) => x.id !== id && x.email === data.email)) throw dbError("البريد مسجّل مسبقاً", 409);
+    Object.assign(u, data);
+    const { password: _pw, ...pub } = u;
+    return pub;
+  },
+
+  /** حذف الحساب وكل صفوفه المرتبطة (المادة 17 GDPR) */
+  async deleteAccountData(id) {
+    if (!id) return false;
+    if (prisma) {
+      try {
+        await prisma.$transaction([
+          prisma.download.deleteMany({ where: { userId: id } }),
+          prisma.scheduledTask.deleteMany({ where: { userId: id } }),
+          prisma.user.delete({ where: { id } }),
+        ]);
+        return true;
+      } catch (e) {
+        console.error("[db] deleteAccountData:", e?.message || e);
+        return false;
+      }
+    }
+    mem.history = mem.history.filter((h) => h.userId !== id);
+    mem.schedules = mem.schedules.filter((s) => s.userId !== id);
+    const n = mem.users.length;
+    mem.users = mem.users.filter((u) => u.id !== id);
+    return mem.users.length < n;
+  },
+
+  /** حذف الصفوف المنتهية أجلها حسب جدول الاستبقاء الموثّق في LEGAL.md */
+  async pruneExpired(now = Date.now()) {
+    const cuts = {
+      downloads: now - 180 * 86400_000,
+      schedules: now - 30 * 86400_000,
+      ratings: now - 365 * 86400_000,
+    };
+    if (prisma) {
+      try {
+        const [d, s, r] = await Promise.all([
+          prisma.download.deleteMany({ where: { createdAt: { lt: new Date(cuts.downloads) } } }),
+          prisma.scheduledTask.deleteMany({ where: { status: { not: "pending" }, createdAt: { lt: new Date(cuts.schedules) } } }),
+          prisma.rating.deleteMany({ where: { createdAt: { lt: new Date(cuts.ratings) } } }),
+        ]);
+        return { downloads: d.count, schedules: s.count, ratings: r.count };
+      } catch (e) {
+        console.error("[db] pruneExpired:", e?.message || e);
+        return { downloads: 0, schedules: 0, ratings: 0 };
+      }
+    }
+    const d0 = mem.history.length;
+    const s0 = mem.schedules.length;
+    const r0 = mem.ratings.length;
+    mem.history = mem.history.filter((h) => (h.at || 0) > cuts.downloads);
+    mem.schedules = mem.schedules.filter(
+      (s) => (s.status || "pending") === "pending" || (s.createdAt || Date.now()) > cuts.schedules,
+    );
+    mem.ratings = mem.ratings.filter((r) => (r.createdAt || Date.now()) > cuts.ratings);
+    return { downloads: d0 - mem.history.length, schedules: s0 - mem.schedules.length, ratings: r0 - mem.ratings.length };
   },
 };

@@ -116,3 +116,19 @@ export async function postRating(stars, lang) {
     throw e;
   }
 }
+
+/** سحب التقييم وحذف معرّف المتصفح محلياً */
+export async function withdrawRating(lang) {
+  const id = localStorage.getItem(KEY_CLIENT);
+  if (!id) return true;
+  const res = await fetch(`${BASE}/api/rating`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientId: id }),
+  });
+  if (!res.ok) throw new Error(lang === "en" ? "Could not withdraw the rating" : "تعذّر سحب التقييم");
+  localStorage.removeItem(KEY_CLIENT);
+  localStorage.removeItem(KEY_MINE);
+  publish({ stats: await parse(res, lang) });
+  return true;
+}

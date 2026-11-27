@@ -4,6 +4,7 @@
  * الهدف: ألّا يعود المستخدم أبداً إلى رسالة "انتهى yt-dlp بالكود 1" المجرّدة.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   qualityHeight,
   assertUrl,
@@ -403,5 +404,11 @@ describe("الشبكة الآمنة عند عدم توفّر الصيغة", () =
     const got = after(args, "--ffmpeg-location");
     if (process.env.FFMPEG_PATH) expect(got).toBe(process.env.FFMPEG_PATH);
     else expect(got).toBeNull();
+  });
+
+  it("BUG-01: لا يدّعي API إزالة العلامة المائية", () => {
+    const src = readFileSync("server/services/ytdlpService.js", "utf8");
+    expect(src).not.toContain("ستُزال العلامة المائية");
+    expect(src).toContain("بجودة المصدر المتاحة دون تعديل علامته المائية");
   });
 });

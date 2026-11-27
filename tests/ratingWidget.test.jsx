@@ -1,5 +1,5 @@
 /**
- * ⭐ بطاقة التقييم في الصفحة الرئيسية — RatingWidget
+ *بطاقة التقييم في الصفحة الرئيسية — RatingWidget
  *
  * الحراسة: الرقم المعروض يأتي من الخادم (GET /api/rating) لا من ثابت
  * مكتوب في JSX — والتقييم بالنقر يذهب فعلاً إلى الخادم (POST) بمعرّف
@@ -77,7 +77,7 @@ const clickStar = async (star) => {
 const callsTo = (method) =>
   fetchMock.mock.calls.filter(([, opts]) => opts && opts.method === method);
 
-describe("بطاقة التقييم ⭐", () => {
+describe("بطاقة التقييم", () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(window.navigator, "language", { value: "ar", configurable: true });

@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   shared/fileScan.js — ماسح الملفات الذكي 🔬
+   shared/fileScan.js — ماسح الملفات الذكي
    ──────────────────────────────────────────────────────────────────────────
    وحدة واحدة تعمل في المتصفح (Vite) وفي السيرفر (Node ESM) بلا أي اعتماديات.
 
@@ -222,8 +222,8 @@ export const SCRIPT_EXTS = new Set(["sh", "bash", "zsh", "py", "rb", "pl", "php"
 /** صيغ لا تُعرض inline على نطاق موقعنا (XSS مخزَّن) */
 export const NEVER_INLINE = new Set(["html", "htm", "xhtml", "svg", "xml", "js", "mjs", "json", "css", "swf", "xsl"]);
 
-/** ⚠️ صيغ ينفّذها **الخادم** (CGI/PHP/ASP/JSP/…) — خطرة على أي استضافة CGI.
- *  Express يقدّمها كملف ساكن هنا، لكن الرابط دائم وقد يُربط بين بيئات. */
+/**صيغ ينفّذها **الخادم** (CGI/PHP/ASP/JSP/…) — خطرة على أي استضافة CGI.
+ *  Express يقدّمها كملف ساكن هنا، لكن الرابط عام وقد يُربط بين بيئات. */
 export const SERVER_EXEC_EXTS = new Set([
   "php", "php3", "php4", "php5", "php7", "php8", "phps", "phtml", "pht", "phar",
   "asp", "aspx", "ascx", "ashx", "asmx", "axd", "cer",
@@ -351,7 +351,7 @@ export function scan(f = {}) {
   const language = declaredLang || shebang || null;
 
   /* ④ multi-format: does a benign file also carry a high-risk payload signature in its first 8KB?
-     ⚠️ Warning level and not danger level: image data can contain any random byte,
+    Warning level and not danger level: image data can contain any random byte,
      so blocking here would reject many legitimate images. The upload channel has a
         separate layer of protection: dangerous extensions are refused outright. */
   const RISKY_SIGS = ["exe", "elf", "macho", "dex", "class", "wasm"];

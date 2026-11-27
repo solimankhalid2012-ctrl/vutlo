@@ -4,7 +4,7 @@
  * لماذا ملف مستقل؟ الاسم كان مكرّراً في 4 ملفات بلغتين؛ تصحيحه يحتاج
  * تعديلاً واحداً هنا فقط. والمسار بقي /lab عمداً حتى لا ينكسر أي رابط قديم.
  */
-export const TOOLS_EMOJI = "🔧";
+export const TOOLS_EMOJI = "";
 
 export function toolsLabel(lang) {
   return lang === "ar" ? "أدوات الملفات" : "File Tools";

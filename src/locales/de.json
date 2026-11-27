@@ -5,36 +5,37 @@
     "blog": "Blog",
     "download": "Herunterladen",
     "history": "Verlauf",
-    "login": "Anmelden",
-    "register": "Registrieren",
     "about": "Über uns",
     "contact": "Kontakt",
     "privacy": "Datenschutz",
-    "terms": "AGB"
+    "terms": "AGB",
+    "cookies": "Cookies",
+    "dmca": "Urheberrecht",
+    "myData": "Meine Daten"
   },
   "hero": {
     "title1": "Videos von YouTube & TikTok",
-    "titleGreen": "in Qualität bis zu 8K",
-    "title2": "ohne Wasserzeichen ⚡",
-    "subtitle": "Füge einen Link von YouTube, TikTok, Instagram oder 1000+ Seiten ein — Erkennung in unter 500ms, Qualität bis 8K.",
+    "titleGreen": "in Quellqualität (bis zu 8K)",
+    "title2": "in der Qualität der Quelle",
+    "subtitle": "Füge einen Link von YouTube, TikTok, Instagram oder anderen bekannten Plattformen ein - Erkennung in unter 500 ms, in der von der Quelle bereitgestellten Qualität, ohne Konto.",
     "placeholder": "Videolink hier einfügen… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Link analysieren",
     "analyzing": "Analysiere…",
     "tryLabel": "Testen",
-    "badge1": "Ohne Wasserzeichen",
-    "badge2": "Bis zu 8K",
-    "badge3": "100% sicher",
+    "badge1": "Quellqualität",
+    "badge2": "Quellqualität",
+    "badge3": "Keine Werbung",
     "pasteTooltip": "Aus Zwischenablage einfügen",
     "voiceTooltip": "Sprachsuche"
   },
   "preview": {
-    "readyTitle": "Video bereit zum Download ✅",
-    "noWatermark": "Autom. Wasserzeichen-Entfernung",
+    "readyTitle": "Video bereit zum Download",
+    "noWatermark": "Qualität wie von der Quelle bereitgestellt",
     "detectedIn": "Erkannt in",
     "quality": "Qualität wählen (KI empfiehlt)",
     "format": "Format wählen",
     "downloadBtn": "Jetzt herunterladen",
-    "done": "Download fertig! 🎉",
+    "done": "Download fertig!",
     "newLink": "Neuer Link",
     "cancel": "Abbrechen",
     "preparing": "Wird heruntergeladen…",
@@ -45,7 +46,9 @@
   "stats": {
     "downloads": "Downloads",
     "sites": "unterstützte Seiten",
-    "rating": "Nutzerbewertung"
+    "rating": "Nutzerbewertung",
+    "features": "Funktionen",
+    "platforms": "bekannte Plattformen"
   },
   "rating": {
     "title": "Bewerte uns",
@@ -57,10 +60,10 @@
     "saving": "Bewertung wird gespeichert…"
   },
   "platforms": {
-    "title": "🌍 Funktioniert mit deinen Lieblingsplattformen"
+    "title": "Funktioniert mit deinen Lieblingsplattformen"
   },
   "how": {
-    "title": "⚙️ So geht's — nur 3 Schritte",
+    "title": "So geht's — nur 3 Schritte",
     "s1t": "Link einfügen",
     "s1d": "Link von einer beliebigen Plattform kopieren und oben einfügen.",
     "s2t": "Qualität & Format wählen",
@@ -69,17 +72,17 @@
     "s3d": "16 parallele Threads mit Auto-Fortsetzung."
   },
   "features": {
-    "title": "🚀 Über 30 starke Funktionen",
+    "title": "Praktische Video- und Audiofunktionen",
     "subtitle": "Alles für Video & Audio an einem Ort — kostenlos."
   },
   "cta": {
     "title": "Bereit zum Download?",
-    "subtitle": "Ohne Anmeldung • Ohne Limits • Ohne Wasserzeichen — jetzt testen."
+    "subtitle": "Keine Anmeldung - Keine Werbung - Direkter Download"
   },
   "faq": {
-    "title": "❓ Häufige Fragen",
-    "q1": "Ist die TikTok-Entfernung kostenlos?",
-    "a1": "Ja, automatisch und kostenlos für TikTok, Reels und Shorts.",
+    "title": "Häufige Fragen",
+    "q1": "Entfernen Sie Wasserzeichen?",
+    "a1": "Nein. Wir laden die von der Quelle angebotene Qualität und das Format herunter, ohne Wasserzeichen zu entfernen.",
     "q2": "Maximale Qualität?",
     "a2": "Bis zu 8K (4320p) wenn die Quelle es erlaubt, plus MP3 mit 320kbps.",
     "q3": "Playlists möglich?",
@@ -88,58 +91,65 @@
     "a4": "Nur eigene oder lizenzierte Inhalte laden. Siehe AGB & DMCA."
   },
   "footer": {
-    "tagline": "Der smarteste Video-Downloader — schnell, sicher, ohne Wasserzeichen.",
+    "tagline": "Schnelle, werbefreie Downloads - der Nutzer ist für Urheberrechte verantwortlich.",
     "rights": "Alle Rechte vorbehalten.",
     "product": "Produkt",
     "legal": "Rechtliches",
-    "disclaimerTitle": "⚖️ Hinweis",
-    "disclaimer": "Utility-Tool, kein soziales Netzwerk. Urheberrecht & DMCA beachten. Keine Inhalte gehostet.",
-    "company": "Unternehmen"
+    "disclaimerTitle": "Hinweis",
+    "disclaimer": "Technisches Werkzeug, kein soziales Netz. Temporäre Dateien und hochgeladene Links werden gemäß der Datenschutzerklärung aufbewahrt.",
+    "company": "Unternehmen",
+    "developer": "Entwickelt von Mohamed Suleiman"
+  },
+  "theme": {
+    "dark": "Dunkel",
+    "light": "Hell",
+    "toDark": "Zum dunklen Modus wechseln",
+    "toLight": "Zum hellen Modus wechseln"
   },
   "seo": {
-    "homeTitle": "Vutlo — Smarter Downloader für 1000+ Seiten, ohne Wasserzeichen",
-    "homeDesc": "YouTube-, TikTok- oder Instagram-Link einfügen und bis 8K ohne Wasserzeichen laden. MP4, MP3, WEBM, GIF."
+    "homeTitle": "Vutlo - Downloader für bekannte Plattformen",
+    "homeDesc": "Link einfügen und in der von der Quelle gebotenen Qualität herunterladen."
   },
   "download": {
-    "title": "⬇️ Download-Seite",
+    "title": "Download-Seite",
     "subtitle": "Link einfügen, Optionen anpassen, laden.",
-    "advTitle": "⚙️ Erweiterte Optionen",
-    "pw": "🔑 Passwortgeschützter Link",
+    "advTitle": "Erweiterte Optionen",
+    "pw": "Passwortgeschützter Link",
     "pwPh": "Passwort (optional)",
-    "trim": "✂️ Vor dem Laden zuschneiden (optional)",
+    "trim": "Vor dem Laden zuschneiden (optional)",
     "start": "Start (Sekunden)",
     "end": "Ende (Sekunden)",
-    "subs": "💬 Untertitel automatisch einbetten",
-    "threads": "🧵 Parallele Threads",
-    "live": "🔴 Livestreams werden unterstützt",
-    "saved": "✅ Gespeichert — gilt für den nächsten Download",
+    "subs": "Untertitel automatisch einbetten",
+    "threads": "Parallele Threads",
+    "live": "Livestreams werden unterstützt",
+    "saved": "Gespeichert — gilt für den nächsten Download",
     "trimHint": "In Sekunden — leer lassen für das ganze Video"
   },
   "history": {
-    "title": "🕘 Download-Verlauf",
-    "subtitle": "Alle Downloads — lokal + Cloud.",
+    "title": "Download-Verlauf",
+    "subtitle": "Alle Downloads — nur lokal in diesem Browser gespeichert.",
     "empty": "Noch nichts — starte auf der Startseite.",
-    "clear": "🗑️ Alle löschen",
+    "clear": "Alle löschen",
     "delete": "Löschen",
     "open": "Öffnen",
     "share": "Teilen",
     "qr": "QR",
-    "copied": "✅ Link kopiert!",
+    "copied": "Link kopiert!",
     "count": "Downloads"
   },
   "playlist": {
-    "title": "📃 Playlist-Downloader",
+    "title": "Playlist-Downloader",
     "subtitle": "Playlist- oder Kanal-Link einfügen — alles auf einmal.",
     "videos": "Videos",
     "all": "Alle auswählen",
     "none": "Auswahl aufheben"
   },
   "sched": {
-    "title": "⏰ Download-Planer",
+    "title": "Download-Planer",
     "subtitle": "Zeit wählen, wir starten automatisch.",
     "when": "Ausführen um",
-    "save": "Planen ✅",
-    "ok": "✅ Erfolgreich geplant",
+    "save": "Planen",
+    "ok": "Erfolgreich geplant",
     "empty": "Keine geplanten Aufgaben."
   },
   "tools": {

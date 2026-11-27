@@ -18,7 +18,7 @@ export default class ErrorBoundary extends React.Component {
   componentDidCatch(error, info) {
     this.setState({ info: String(info?.componentStack || "").slice(0, 400) });
     console.error("[ErrorBoundary]", error, info);
-    // ⚠️ كان يطبع في الكونسول فقط ⇒ خطأ رندر لا يصلنا إطلاقاً ولا نعرف أي صفحة تكسر.
+    //كان يطبع في الكونسول فقط ⇒ خطأ رندر لا يصلنا إطلاقاً ولا نعرف أي صفحة تكسر.
     reportRenderError(error, info?.componentStack || "");
   }
 
@@ -53,11 +53,11 @@ export default class ErrorBoundary extends React.Component {
         };
 
     return (
-      // ⚠️ bg-void-950 غير موجود في Tailwind ⇒ الخلفية تبقى شفافة وتظهر صفحة بيضاء
+      //bg-void-950 غير موجود في Tailwind ⇒ الخلفية تبقى شفافة وتظهر صفحة بيضاء
       // في الوضع الفاتح. bg-slate-950 existe دائماً في Tailwind القياسي.
       <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-center" dir={dir}>
         <div className="card w-full max-w-lg p-8">
-          <div className="text-5xl">🛠️</div>
+          <div className="text-5xl"></div>
           <h1 className="mt-4 text-2xl font-black text-white">{txt.title}</h1>
           <p className="mt-2 text-sm text-white/60">{txt.body}</p>
 
@@ -71,10 +71,10 @@ export default class ErrorBoundary extends React.Component {
 
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <button type="button" className="btn-primary" onClick={this.reset}>
-              🔄 {txt.retry}
+             {txt.retry}
             </button>
             <a className="btn-ghost" href="/">
-              🏠 {txt.home}
+             {txt.home}
             </a>
             <button
               type="button"
@@ -84,7 +84,7 @@ export default class ErrorBoundary extends React.Component {
                 navigator.clipboard?.writeText(body);
               }}
             >
-              📋 {txt.copy}
+             {txt.copy}
             </button>
           </div>
         </div>

@@ -5,7 +5,7 @@
 // استقبال: POST /api/bot/whatsapp?hub.verify_token=... (نفس التوكن — Meta لا يوقّع الطلبات)
 // docs: https://developers.facebook.com/docs/whatsapp/cloud-api
 //
-// ⚠️ كان التوكن الافتراضي "vutlo-verify" قيمة معروفة ⇒ أي شخص كان يتحقق
+//كان التوكن الافتراضي "vutlo-verify" قيمة معروفة ⇒ أي شخص كان يتحقق
 //   من الـwebhook. الآن لا قيمة افتراضية إطلاقاً + مقارنة ثابتة الزمن.
 // ─────────────────────────────────────────────
 import { getVideoInfo, queueDownload } from "./ytdlpService.js";
@@ -74,29 +74,29 @@ export async function handleWhatsappUpdate(body) {
   const text = msg.text.body.trim();
 
   if (!chatAllowed(from)) {
-    await say(from, "⛔ هذا البوت مغلق حالياً — تواصل عبر support@vutlo.com");
+    await say(from, "هذا البوت مغلق حالياً — تواصل عبر support@vutlo.com");
     return { ok: true, blocked: true };
   }
   if (!withinLimit(from)) {
-    await say(from, "🐌 طلبات كثيرة — انتظر دقيقة ثم أعد المحاولة.");
+    await say(from, "طلبات كثيرة — انتظر دقيقة ثم أعد المحاولة.");
     return { ok: true, throttled: true };
   }
 
   const link = (text.match(/https?:\/\/\S+/) || [])[0];
   if (!link) {
-    await say(from, "🔗 أرسل رابط فيديو من فضلك — Vutlo ✨");
+    await say(from, "أرسل رابط فيديو من فضلك — Vutlo");
     return { ok: true };
   }
 
-  await say(from, "⏳ نحلّل الرابط…");
+  await say(from, "نحلّل الرابط…");
   try {
     const info = await getVideoInfo(link);
     const job = await queueDownload(link, { quality: "720p", format: "mp4" });
-    await say(from, `🎬 ${info.title}\n⏱ ${info.duration}\n⬇ بدأ التحميل (مهمة ${job.jobId})`);
+    await say(from, `${info.title}\n${info.duration}\nبدأ التحميل (مهمة ${job.jobId})`);
     return { ok: true, jobId: job.jobId };
   } catch (e) {
     console.error("[whatsapp]", e?.message || e);
-    await say(from, e?.expose ? `⚠️ ${e.message}` : "⚠️ تعذّر معالجة الرابط — جرّب رابطاً عاماً آخر.");
+    await say(from, e?.expose ? `${e.message}` : "تعذّر معالجة الرابط — جرّب رابطاً عاماً آخر.");
     return { ok: false };
   }
 }

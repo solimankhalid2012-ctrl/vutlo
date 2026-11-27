@@ -49,4 +49,17 @@ ratingRoutes.post("/", ratingLimiter, async (req, res) => {
   }
 });
 
+/** المادة 17/7 GDPR — سحب التقييم المرتبط بمعرّف هذا المتصفح */
+ratingRoutes.delete("/", ratingLimiter, async (req, res) => {
+  const id = String(req.body?.clientId || "").trim();
+  if (!/^[\w:-]{8,64}$/.test(id)) return res.status(400).json({ error: "معرّف التقييم غير صالح" });
+  try {
+    await db.deleteRating(id);
+    res.json(await db.ratingStats());
+  } catch (e) {
+    console.error("[rating] withdraw:", e?.message || e);
+    res.status(500).json({ error: "تعذّر سحب التقييم" });
+  }
+});
+
 export default ratingRoutes;

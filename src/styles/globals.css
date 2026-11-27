@@ -30,7 +30,7 @@
   --c-mint-light: 212 245 227;
   --c-mint-dark: 102 200 161;
   --c-on-accent: 8 14 11;    /* نص فوق Emerald/Mint */
-  --c-gold: 228 199 122;     /* ⭐ شامبانيا ذهبية هادئة — نصه داكن دائماً */
+  --c-gold: 228 199 122;     /*شامبانيا ذهبية هادئة — نصه داكن دائماً */
   --c-gold-light: 243 225 170;
   --c-gold-dark: 190 157 83;
   --c-on-gold: 28 22 8;      /* نص فوق Gold (ثابت في الوضعين: الذهب لا يُسوَّد) */
@@ -108,7 +108,7 @@ body {
 
 @layer components {
   /* ── Buttons ── */
-  /* ⚠️ كان هنا active:scale-[0.98] ⇒ التحريك أثناء الضغط يجعل mousedown وmouseup
+  /*كان هنا active:scale-[0.98] ⇒ التحريك أثناء الضغط يجعل mousedown وmouseup
      يقعان على عنصرين مختلفين، فيضيع onclick ويظن المستخدم أن الزر "لا يستجيب"
      فيضغط مرتين أو ثلاثاً. الأزرار التفاعلية (جودة/صيغة/أدوات) لا يجوز أن
      تتحرك تحت المؤشر إطلاقاً — التحريك البصري اختياري، الاستجابة ليست. */
@@ -233,7 +233,7 @@ body {
   }
 
   /* ── Language Menu (common/LanguageMenu.jsx) ── */
-  /* ⚠️ لا نستخدم <select> هنا: عناصره تُرسم بخط/ألوان النظام فلا تقبل
+  /*لا نستخدم <select> هنا: عناصره تُرسم بخط/ألوان النظام فلا تقبل
      تنسيق الموقع، ولا تفتح بالـEscape ولا تُغلق بالنقر خارجها. */
   .lang-menu-btn {
     @apply inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5
@@ -249,7 +249,7 @@ body {
   .lang-menu-chevron.is-open { transform: rotate(180deg); }
 
   .lang-menu-pop {
-    /* ⚠️ عرض ثابت 300px كان يتجاوز حافة الشاشة على الجوال (المحاذاة
+    /*عرض ثابت 300px كان يتجاوز حافة الشاشة على الجوال (المحاذاة
        inset-inline-end تجعله يمتد يسار الزر نحو خارج النافذة في LTR
        على ≤ ~400px). min(300px, 60vw) يُبقيه داخل العرض دائماً. */
     @apply absolute top-[calc(100%+8px)] z-50 w-[min(300px,60vw)] rounded-2xl border border-white/10

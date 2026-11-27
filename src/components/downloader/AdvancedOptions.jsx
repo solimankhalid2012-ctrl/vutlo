@@ -19,12 +19,12 @@ export default function AdvancedOptions({ compact = false, defaultOpen = false }
         className="flex w-full items-center justify-between text-start"
         aria-expanded={open}
       >
-        <span className="font-black">⚙️ {t("download.advTitle")}</span>
+        <span className="font-black">{t("download.advTitle")}</span>
         <span className="flex items-center gap-2 text-xs font-bold text-white/45">
-          {saved && <span className="chip">✅ {t("download.saved")}</span>}
-          {hasTrim() && <span className="chip">✂️</span>}
-          {adv.subs && <span className="chip">💬</span>}
-          <span className={`transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+          {saved && <span className="chip">{t("download.saved")}</span>}
+          {hasTrim() && <span className="chip"></span>}
+          {adv.subs && <span className="chip"></span>}
+          <span className={`transition-transform ${open ? "rotate-180" : ""}`}></span>
         </span>
       </button>
 
@@ -45,7 +45,7 @@ export default function AdvancedOptions({ compact = false, defaultOpen = false }
               />
 
               <label className="mt-4 block text-sm font-bold text-white/70">
-                ✂️ {t("download.trim")} <span className="text-xs font-normal text-white/40">— {t("download.trimHint")}</span>
+               {t("download.trim")} <span className="text-xs font-normal text-white/40">— {t("download.trimHint")}</span>
               </label>
               <div className="mt-1.5 grid grid-cols-2 gap-2">
                 <input type="number" min="0" value={adv.trimStart} onChange={set("trimStart")} placeholder={t("download.start")} className="input-smart" />
@@ -55,10 +55,10 @@ export default function AdvancedOptions({ compact = false, defaultOpen = false }
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <label className="flex cursor-pointer items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-bold">
                   <input type="checkbox" checked={!!adv.subs} onChange={set("subs")} className="h-4 w-4 accent-[#0DBE68]" />
-                  💬 {t("download.subs")}
+                 {t("download.subs")}
                 </label>
                 <label className="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-bold">
-                  ⚡ {t("download.threads")}
+                 {t("download.threads")}
                   <select value={adv.threads} onChange={set("threads")} className="ms-auto rounded-xl border border-white/15 bg-void-800 px-2 py-1">
                     {[1, 2, 4, 8, 12, 16].map((n) => (
                       <option key={n} value={n} className="bg-void-800">{n}</option>

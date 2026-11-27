@@ -18,9 +18,8 @@ export default function AdminDashboard() {
     const r = raw && typeof raw === "object" ? raw : {};
     return {
       ...r,
-      // ⚠️ "ads" لا يرسله /api/admin/stats إطلاقاً ⇒ بطاقة "خانات إعلانية"
-      // كانت تعرض 0 دائماً كأنها بيانات حقيقية. نُسقطها.
-      totals: { downloads: 0, previews: 0, users: 0, ...(r.totals || {}) },
+      // لا سجل تحميلات مركزي ولا حسابات: الأرقام حية من ذاكرة الخادم فقط.
+      totals: { jobs: 0, schedules: 0, messages: 0, ...(r.totals || {}) },
       jobs: {
         done: 0,
         error: 0,
@@ -44,31 +43,30 @@ export default function AdminDashboard() {
           setError(e.message);
         });
     load();
-    // ⚠️ كان كل 5s حتى وهو مخفي ⇒ طلبات لا فائدة منها على التبويب الخلفي
+    //كان كل 5s حتى وهو مخفي ⇒ طلبات لا فائدة منها على التبويب الخلفي
     const id = setInterval(() => {
       if (typeof document === "undefined" || !document.hidden) load();
     }, 5000);
     return () => { alive = false; clearInterval(id); };
   }, [nav]);
 
-  if (error) return <AdminLayout><p className="text-red-300">⚠️ {error}</p></AdminLayout>;
-  if (!stats) return <AdminLayout><p className="text-white/50">⏳…</p></AdminLayout>;
+  if (error) return <AdminLayout><p className="text-red-300">{error}</p></AdminLayout>;
+  if (!stats) return <AdminLayout><p className="text-white/50">…</p></AdminLayout>;
 
   const cards = [
-    ["⬇️", ar ? "تحميلات" : "Downloads", stats.totals.downloads],
-    ["👁️", ar ? "معاينات" : "Previews", stats.totals.previews],
-    ["👥", ar ? "مستخدمون" : "Users", stats.totals.users],
-    ["✅", ar ? "مهام ناجحة" : "Jobs done", stats.jobs.done],
-    ["❌", ar ? "مهام فاشلة" : "Jobs failed", stats.jobs.error],
-    ["⏰", ar ? "مجدولة" : "Scheduled", stats.schedulesPending],
-    ["💾", "DB", stats.mode],
+    ["•", ar ? "مهام حالية" : "Live jobs", stats.totals.jobs],
+    ["•", ar ? "مهام ناجحة" : "Jobs done", stats.jobs.done],
+    ["•", ar ? "مهام فاشلة" : "Jobs failed", stats.jobs.error],
+    ["•", ar ? "مجدولة" : "Scheduled", stats.schedulesPending],
+    ["•", ar ? "رسائل" : "Messages", stats.totals.messages],
+    ["•", "DB", stats.mode],
   ];
 
   return (
     <>
       <Helmet><title>Admin Dashboard — Vutlo</title></Helmet>
       <AdminLayout>
-        <h1 className="text-2xl font-black">📊 {ar ? "لوحة التحكم" : "Dashboard"}</h1>
+        <h1 className="text-2xl font-black">{ar ? "لوحة التحكم" : "Dashboard"}</h1>
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map(([icon, label, v]) => (
             <div key={label} className="card !p-4">
@@ -78,7 +76,7 @@ export default function AdminDashboard() {
             </div>
           ))}
         </div>
-        <h2 className="mt-6 font-black">⚙️ {ar ? "مهام نشطة" : "Active jobs"} ({stats.jobs.active.length})</h2>
+        <h2 className="mt-6 font-black">{ar ? "مهام نشطة" : "Active jobs"} ({stats.jobs.active.length})</h2>
         <div className="mt-2 space-y-1.5">
           {stats.jobs.active.length === 0 && <p className="text-sm text-white/40">—</p>}
           {stats.jobs.active.map((j) => (

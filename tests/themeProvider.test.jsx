@@ -7,6 +7,8 @@ import { act } from "react";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider, useTheme } from "../src/context/ThemeContext.jsx";
+import { LangProvider } from "../src/context/LangContext.jsx";
+import ThemeToggle from "../src/components/common/ThemeToggle.jsx";
 
 function Probe() {
   const { theme, toggle } = useTheme();
@@ -78,5 +80,53 @@ describe("ThemeProvider", () => {
       );
     });
     expect(document.documentElement.dataset.theme).toBe("light");
+  });
+});
+
+describe("مكوّن ThemeToggle", () => {
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.classList.remove("dark");
+  });
+
+  afterEach(() => {
+    if (root) act(() => root.unmount());
+    host?.remove();
+    root = null;
+    host = null;
+  });
+
+  function mountToggle() {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => {
+      root.render(
+        <LangProvider>
+          <ThemeProvider><ThemeToggle /></ThemeProvider>
+        </LangProvider>,
+      );
+    });
+    return host.querySelector('[data-testid="theme-toggle"]');
+  }
+
+  it("يعرض الحالة والتحويل بلغة الواجهة ويستجيب للنقر", () => {
+    window.localStorage.setItem("vv-lang", "ar");
+    const btn = mountToggle();
+    expect(btn.getAttribute("role")).toBe("switch");
+    expect(btn.getAttribute("aria-checked")).toBe("true");
+    expect(btn.getAttribute("aria-label")).toContain("ليلي");
+    expect(btn.getAttribute("aria-label")).toContain("التبديل إلى الوضع النهاري");
+    expect(btn.querySelectorAll("svg")).toHaveLength(3);
+
+    act(() => btn.click());
+
+    expect(btn.getAttribute("aria-checked")).toBe("false");
+    expect(btn.getAttribute("aria-label")).toContain("نهاري");
+    expect(btn.getAttribute("aria-label")).toContain("التبديل إلى الوضع الليلي");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("vv-theme")).toBe("light");
   });
 });

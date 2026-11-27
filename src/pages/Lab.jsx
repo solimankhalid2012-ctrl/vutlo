@@ -10,13 +10,13 @@ import { toolsLabel, TOOLS_EMOJI } from "../config/tools.js";
 import "../styles/lab.css";
 
 const TABS = [
-  { id: "scan", icon: "🔬", ar: "فحص الملفات", en: "Scan files" },
-  { id: "upload", icon: "⬆️", ar: "رفع برابط دائم", en: "Upload for a link" },
-  { id: "gif", icon: "🎞️", ar: "فيديو ⇒ GIF", en: "Video ⇒ GIF" },
+  { id: "scan", icon: "•", ar: "فحص الملفات", en: "Scan files" },
+  { id: "upload", icon: "•", ar: "رفع برابط مؤقت", en: "Upload for a link" },
+  { id: "gif", icon: "•", ar: "فيديو ⇒ GIF", en: "Video ⇒ GIF" },
 ];
 
 /**
- * 🔧 أدوات الملفات — ثلاث أدوات في صفحة واحدة.
+ *أدوات الملفات — ثلاث أدوات في صفحة واحدة.
  *
  * كل أداة تعمل على المتصفح أولاً (فحص فوري بلا رفع) ثم للسيرفر عند الحاجة،
  * فالرفع لا يحدث إلا لمحتوى نظيف: وما يُرفع يمرّ على نفس الماسح في الخادم
@@ -31,7 +31,7 @@ export default function Lab() {
     <>
       <Helmet>
         <title>{toolsLabel(lang)} — Vutlo</title>
-        <meta name="description" content={ar ? "مختبر الملفات: فحص، رفع برابط دائم، وفيديو ⇒ GIF" : "File lab: scan, permanent upload link, and video ⇒ GIF"} />
+        <meta name="description" content={ar ? "مختبر الملفات: فحص، رفع برابط مؤقت 7 أيام، وفيديو ⇒ GIF" : "File lab: scan, 7-day upload link, and video ⇒ GIF"} />
       </Helmet>
       <Header />
       <main className="lab-bg mx-auto max-w-screen-xl px-4 py-10 sm:px-6 lg:px-8">
@@ -41,8 +41,8 @@ export default function Lab() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-white/60 sm:text-base">
             {ar
-              ? "افحص ملفاتك، ارفعها على رابط دائم، وحوّل أي فيديو إلى GIF متحرك."
-              : "Scan your files, host them behind a permanent link, and turn any video into an animated GIF."}
+              ? "افحص ملفاتك، ارفعها على رابط مؤقت 7 أيام، وحوّل أي فيديو إلى GIF متحرك."
+              : "Scan your files, host them behind a 7-day link, and turn any video into an animated GIF."}
           </p>
         </div>
 

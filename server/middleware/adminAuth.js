@@ -1,18 +1,15 @@
-// ── JWT guard للوحة الإدارة + توكن المستخدمين ──
+// ── JWT guard للوحة الإدارة فقط ──
+// لا يوجد تسجيل مستخدمين في هذا التطبيق: الجميع ضيوف. الأدمن هو الهوية
+// الوحيدة التي تُصدر توكن، وتفصل بينه وبين أي سر عام متغير ADMIN_JWT_SECRET.
 // السر من config/security.js (مصدر واحد) — لا قيم افتراضية هنا إطلاقاً.
 import jwt from "jsonwebtoken";
-import { JWT_SECRET, JWT_ALG, ADMIN_PASS_HASH, ADMIN_PASS_PLAIN, PROD } from "../config/security.js";
+import { ADMIN_JWT_SECRET, JWT_ALG, ADMIN_PASS_HASH, ADMIN_PASS_PLAIN, PROD } from "../config/security.js";
 import { verifyPassword, safeEqual } from "../config/passwords.js";
 
-const BASE = { algorithm: JWT_ALG };
+const BASE = { algorithm: JWT_ALG, audience: "vutlo-admin" };
 
 export function signAdmin(email) {
-  return jwt.sign({ email, role: "admin" }, JWT_SECRET, { ...BASE, expiresIn: "12h" });
-}
-
-/** توكن مستخدم عادي (نقاط + مزامنة) */
-export function signUser(user) {
-  return jwt.sign({ sub: user.id, email: user.email, role: user.role || "user" }, JWT_SECRET, { ...BASE, expiresIn: "30d" });
+  return jwt.sign({ email, role: "admin" }, ADMIN_JWT_SECRET, { ...BASE, expiresIn: "12h" });
 }
 
 function readBearer(req) {
@@ -20,43 +17,23 @@ function readBearer(req) {
   return h.startsWith("Bearer ") ? h.slice(7) : null;
 }
 
-/** هل يوجد توكن في الطلب أصلاً؟ (لتمييز "زائر" عن "توكن منتهٍ/مزوّر") */
-export const hasBearer = (req) => !!readBearer(req);
-
-/** تحقق اختياري — لا يفشل بدون توكن (يُستخدم لنقاط/الخطة) */
-export function tryUser(req) {
+/** الأدمن إن كان التوكن صالحاً، وإلا null — لا يرمي خطأً على الزائر. */
+export function optionalAdmin(req) {
   const token = readBearer(req);
   if (!token) return null;
   try {
-    return jwt.verify(token, JWT_SECRET, { algorithms: [JWT_ALG] });
+    const payload = jwt.verify(token, ADMIN_JWT_SECRET, { algorithms: [JWT_ALG], audience: "vutlo-admin" });
+    return payload.role === "admin" ? payload : null;
   } catch {
     return null;
   }
 }
 
-/** حارس مستخدم (user أو admin) */
-export function requireUser(req, res, next) {
-  const token = readBearer(req);
-  if (!token) return res.status(401).json({ error: "Unauthorized" });
-  try {
-    req.user = jwt.verify(token, JWT_SECRET, { algorithms: [JWT_ALG] });
-    next();
-  } catch {
-    res.status(401).json({ error: "Unauthorized — توكن غير صالح" });
-  }
-}
-
 export function requireAdmin(req, res, next) {
-  const token = readBearer(req);
-  if (!token) return res.status(401).json({ error: "Unauthorized — سجّل الدخول" });
-  try {
-    const payload = jwt.verify(token, JWT_SECRET, { algorithms: [JWT_ALG] });
-    if (payload.role !== "admin") throw new Error("not admin");
-    req.admin = payload;
-    next();
-  } catch {
-    res.status(401).json({ error: "Unauthorized — توكن غير صالح" });
-  }
+  const payload = optionalAdmin(req);
+  if (!payload) return res.status(401).json({ error: "Unauthorized — توكن غير صالح" });
+  req.admin = payload;
+  next();
 }
 
 /**

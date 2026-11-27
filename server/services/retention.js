@@ -13,6 +13,8 @@
 import fs from "fs";
 import path from "path";
 import { DOWNLOAD_DIR } from "./paths.js";
+import { db } from "./db.js";
+import { pruneExpiredUploads } from "./uploadStore.js";
 
 /** عمر الملف بعد آخر تعديل قبل حذفه. 6 ساعات افتراضياً: وقت كافٍ ليضغط
  *  المستخدم رابط التنزيل أو ينسخ الملف، وسقف معقول للملفات الكبيرة.
@@ -26,12 +28,32 @@ function resolveTtlMs() {
 }
 export const FILE_TTL_MS = resolveTtlMs();
 const SWEEP_EVERY_MS = 15 * 60_000;
+const PRIVACY_EVERY_MS = 24 * 3600_000;
+
+/** مدة بقاء الملفات المرفوعة: 7 أيام افتراضياً، قابلة للضبط بالبيئة. */
+const DEFAULT_UPLOAD_TTL_MS = 7 * 86400_000;
+export const UPLOAD_TTL_MS = (() => {
+  const n = Number(process.env.UPLOAD_TTL_HOURS);
+  return Number.isFinite(n) && n > 0 ? n * 3600_000 : DEFAULT_UPLOAD_TTL_MS;
+})();
+
 let sweeper = null;
+let privacySweeper = null;
+
+/** تنظيف Files المرفوعة (مستقل عن منظّف job_* حتى لا يتأثر الاختبار القديم). */
+export function sweepExpiredUploads(now = Date.now()) {
+  try { return pruneExpiredUploads(now, UPLOAD_TTL_MS); } catch { return { removed: 0, bytes: 0 }; }
+}
+
+/** تنظيف صفوف السجل/الجدولة/التقييم حسب جدول الاستبقاء في LEGAL.md. */
+export function sweepExpiredRows(now = Date.now()) {
+  return db.pruneExpired(now);
+}
 
 /**
  * هل هذا الملف من مخرجات التطبيق (ويُسمح بحذفه)؟
  *
- * ⚠️ كان التنظيف يحذف **كل** ملف تجاوز الأجل في المجلد، فحذف `downloads/.gitkeep`
+ *كان التنظيف يحذف **كل** ملف تجاوز الأجل في المجلد، فحذف `downloads/.gitkeep`
  * (ملف متتبَّع في git) وأي ملف آخر لا علاقة له بالتنزيل.
  * كل مخرجات yt-dlp وFFmpeg تبدأ بـ`job_` (بما فيها الملفات الجزئية `.part`
  * من التنزيلات الفاشلة) ⇒ نقصر الحذف على نطاق التطبيق وحده.
@@ -53,7 +75,7 @@ export function sweepOldFiles(now = Date.now()) {
   }
   for (const ent of entries) {
     if (!ent.isFile()) continue; // لا نلمس المجلدات
-    if (!isJobArtifact(ent.name)) continue; // ⚠️ لا نحذف ما ليس من مخرجاتنا
+    if (!isJobArtifact(ent.name)) continue; //لا نحذف ما ليس من مخرجاتنا
     const full = path.join(DOWNLOAD_DIR, ent.name);
     try {
       const st = fs.statSync(full);
@@ -71,12 +93,27 @@ export function sweepOldFiles(now = Date.now()) {
 /** يشغّل المنظّف دورياً (وعند الإقلاع: يتخلّص من تراكم النسخ السابقة). */
 export function startRetention() {
   sweepOldFiles();
-  if (sweeper) return;
-  sweeper = setInterval(() => {
-    const { removed, bytes } = sweepOldFiles();
-    if (removed) {
-      console.log(`[retention] حُذف ${removed} ملفاً منتهياً (${(bytes / 1048576).toFixed(1)}MB)`);
-    }
-  }, SWEEP_EVERY_MS);
-  sweeper.unref?.(); // لا يمنع إغلاق العملية
+  const uploads = sweepExpiredUploads();
+  if (uploads.removed) console.log(`[retention] حُذف ${uploads.removed} رفع منتهٍ`);
+  sweepExpiredRows().then((r) => {
+    if (r.downloads || r.schedules || r.ratings) console.info("[retention] صفوف منتهية:", r);
+  }).catch(() => {});
+  if (sweeper && privacySweeper) return;
+  if (!sweeper) {
+    sweeper = setInterval(() => {
+      const { removed, bytes } = sweepOldFiles();
+      if (removed) {
+        console.log(`[retention] حُذف ${removed} ملفاً منتهياً (${(bytes / 1048576).toFixed(1)}MB)`);
+      }
+    }, SWEEP_EVERY_MS);
+    sweeper.unref?.(); // لا يمنع إغلاق العملية
+  }
+  if (!privacySweeper) {
+    privacySweeper = setInterval(() => {
+      const u = sweepExpiredUploads();
+      if (u.removed) console.info(`[retention] حُذف ${u.removed} رفع منتهٍ`);
+      sweepExpiredRows().catch(() => {});
+    }, PRIVACY_EVERY_MS);
+    privacySweeper.unref?.();
+  }
 }

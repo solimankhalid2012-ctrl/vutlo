@@ -1,34 +1,35 @@
 // ─────────────────────────────────────────────
-// routes/uploadRoutes.js — رفع الملفات + رابط دائم + GIF من ملف محلي
+// routes/uploadRoutes.js — رفع الملفات + رابط مؤقت + GIF من ملف محلي
 //
 // تركيب الطلب (بلا مكتبة multipart purposely):
 //   POST /api/upload   body: بايتات الملف الخام، Content-Type: نوع الملف
 //                      X-File-Name: الاسم الأصلي (encodeURIComponent)
-//   POST /api/gif-local  { id, gif: {...} }  ⇒ GIF برابط دائم خاص به
+//                      X-Guest-Id: معرّف تبويب الضيف (اختياري، للملكية)
+//   POST /api/gif-local  { id, gif: {...} }  ⇒ GIF برابط مؤقت خاص به
 //   GET  /api/upload/:id        ⇒ تقرير المسح المخزّن (بلا بايتات)
-//   GET  /u/:id                 ⇒ الملف نفسه (عام، دائم، يُعرض أو يُنزَّل)
+//   GET  /u/:id                 ⇒ الملف نفسه (عام، مؤقت 7 أيام)
 //
-// ⚠️ لماذا express.raw لا multipart؟ إضافة حزمة جديدة = سطح ثقة جديد؛
+//لماذا express.raw لا multipart؟ إضافة حزمة جديدة = سطح ثقة جديد؛
 // body الخام + ترويسة اسم واحدة تغطي كل ما نحتاجه، والمحلل يبقى Express.
-// وكل الأسبقيات (ن nosniff، disposition، cache دائم) في serveHeaders.
+// وكل الأسبقيات (nosniff، disposition، cache قصير) في serveHeaders.
 // ─────────────────────────────────────────────
 import express from "express";
 import fs from "fs";
 import path from "path";
 import rateLimit from "express-rate-limit";
 import { ipKey } from "../config/rateKeys.js";
-import { tryUser } from "../middleware/adminAuth.js";
+import { guestId } from "../middleware/guest.js";
 import { clampGifArgs, GIF_DITHERERS, GIF_DEFAULTS, gifFromPath } from "../services/ffmpegService.js";
 import {
   UPLOAD_DIR, UPLOAD_LIMITS, UPLOAD_MAX_BYTES,
-  ensureUploadDir, saveUpload, saveGif, getUpload, serveHeaders,
+  ensureUploadDir, saveUpload, saveGif, getUpload, serveHeaders, safeServeMime,
 } from "../services/uploadStore.js";
 
 /** امتدادات يُقبل أن تكون فيديو محلياً (لعملية GIF) */
 const VIDEO_EXTS = new Set(["mp4", "mov", "webm", "mkv", "avi", "m4v", "mpg", "mpeg", "wmv", "flv", "3gp", "ts", "ogv", "gif"]);
 const VIDEO_MIME = /^video\//i;
 
-/** حدّ الرفع: الزائر أصغر ⇒ يمنع استنزاف ذاكرة الخادم من زائر بلا حساب. */
+/** حدّ الرفع لكل الضيوف ⇒ يمنع استنزاف ذاكرة الخادم. */
 const uploadLimiter = rateLimit({
   windowMs: 60 * 60_000,
   max: Number(process.env.UPLOAD_MAX_PER_HOUR || 30),
@@ -60,13 +61,10 @@ function originalName(req) {
   }
 }
 
-/** السقف حسب الحساب: زائر 50MB، مسجَّل 200MB (قابل للضبط بالبيئة). */
-function limitFor(req) {
-  const u = tryUser(req);
-  return { bytes: u?.sub ? UPLOAD_LIMITS.user : UPLOAD_LIMITS.guest, isUser: !!u?.sub };
-}
+/** سقف واحد للجميع (لا حسابات). */
+const capBytes = UPLOAD_LIMITS.guest;
 
-/** 💾 الرفع: فحص ← كتابة ← رابط دائم */
+/**الرفع: فحص ← كتابة ← رابط مؤقت */
 export const uploadApiRoutes = express.Router();
 
 uploadApiRoutes.post(
@@ -75,21 +73,21 @@ uploadApiRoutes.post(
   // الحدّ الأعلى دائماً على مستوى المحلل؛ السقف الأدقّ يُفرض بعده (أدناه)
   express.raw({ type: () => true, limit: UPLOAD_MAX_BYTES }),
   (req, res) => {
-    const { bytes: cap, isUser } = limitFor(req);
+    const cap = capBytes;
     const declared = Number(req.get("content-length") || 0);
-    // رفض مبكر قبل buffering إذا صرّح العميل بحجم أكبر من سقفه
+    // رفض مبكر قبل buffering إذا صرّح العميل بحجم أكبر من السقف
     if (declared && declared > cap) {
-      return res.status(413).json({ error: tooBig(cap, isUser), limit: cap });
+      return res.status(413).json({ error: tooBig(cap), limit: cap });
     }
     const buf = req.body instanceof Buffer ? req.body : new Uint8Array(0);
-    if (buf.length > cap) return res.status(413).json({ error: tooBig(cap, isUser), limit: cap });
+    if (buf.length > cap) return res.status(413).json({ error: tooBig(cap), limit: cap });
 
     try {
       const out = saveUpload({
         name: originalName(req),
         bytes: buf,
         contentType: req.get("content-type") || "",
-        userId: tryUser(req)?.sub || null,
+        userId: guestId(req), // معرّف التبويب، لا حساب
       });
       res.json(out);
     } catch (e) {
@@ -110,8 +108,8 @@ uploadApiRoutes.get("/upload/:id", (req, res) => {
   res.json({ id: rec.id, name: rec.name, size: rec.size, mime: rec.mime, createdAt: rec.createdAt, scan: rec.scan });
 });
 
-/** 🎞️ تحويل ملف فيديو مرفوع محلياً إلى GIF ⇒ رابط دائم جديد
- *  ⚠️ الـJSON يُحلَّل هنا لا في server.js: هذا الراوتر مركّب **قبل**
+/**تحويل ملف فيديو مرفوع محلياً إلى GIF ⇒ رابط مؤقت جديد
+ * الـJSON يُحلَّل هنا لا في server.js: هذا الراوتر مركّب **قبل**
  *  express.json حتى لا يبتلع محلل JSON ملفات application/json المرفوعة،
  *  فالنقاط التي تحتاج JSON تستعمل محللها الخاص المحدود. */
 uploadApiRoutes.post("/gif-local", gifLimiter, express.json({ limit: "64kb" }), async (req, res) => {
@@ -136,16 +134,19 @@ uploadApiRoutes.post("/gif-local", gifLimiter, express.json({ limit: "64kb" }), 
   }
 });
 
-/** 🌐 الرابط الدائم: GET /u/:id — العرض العام (وليس /api) لأن الـembed
+/**الرابط المؤقت: GET /u/:id — العرض العام (وليس /api) لأن الـembed
  *  في كود المستخدم لا يرسل Authorization ولا CORS يُقرأ في <img>/<video>. */
 export const uploadPublicRoutes = express.Router();
 
 uploadPublicRoutes.get("/u/:id", (req, res) => {
   const rec = getUpload(req.params.id);
   if (!rec) return res.status(404).json({ error: "الملف غير موجود" });
-  res.set(serveHeaders(rec));
-  // ⛔ أي امتداد لم نتحقّق منه لا يُقدَّم أبداً (حتى لو كُتب على القرص يدوياً)
+  //أي امتدادلم نتحقّق منه لا يُقدَّم أبداً (حتى لو كُتب على القرص يدوياً)
   if (!isSafeToServe(rec.ext)) return res.status(415).json({ error: "هذا النوع لا يُقدَّم" });
+  //SEC-13: لا تُعاد ترويسات التخزين إلا بعد التحقّق من الامتداد، والنوع
+  // نفسه يُشتق من المحتوى (safeServeMime) لا من ترويسة الرفاع.
+  res.set(serveHeaders(rec));
+  res.set("Content-Type", safeServeMime(rec));
   res.sendFile(rec.full);
 });
 
@@ -158,11 +159,8 @@ function isSafeToServe(ext) {
   return !["html", "htm", "xhtml", "svg", "js", "mjs", "php", "phtml", "shtml", "xml", "xsl", "swf", "jar", "vbs", "hta"].includes(String(ext || "").toLowerCase());
 }
 
-function tooBig(cap, isUser) {
-  const mb = Math.round(cap / 1048576);
-  return isUser
-    ? `حجم الملف يتجاوز ${mb}MB (سقف الحساب المسجَّل)`
-    : `سقف الزائر ${mb}MB — سجّل دخولاً لرفع حتى ${Math.round(UPLOAD_LIMITS.user / 1048576)}MB`;
+function tooBig(cap) {
+  return `حجم الملف يتجاوز سقف الرفع ${Math.round(cap / 1048576)}MB`;
 }
 
 /** اسم GIF مشتق من اسم المصدر (مبدّل الامتداد فقط) */
@@ -173,12 +171,12 @@ function gifName(name) {
 
 /** توثيق بسيط يُضاف إلى /api/docs */
 export const uploadDocs = {
-  limits: { guest: Math.round(UPLOAD_LIMITS.guest / 1048576), user: Math.round(UPLOAD_LIMITS.user / 1048576) },
+  limits: { guest: Math.round(UPLOAD_LIMITS.guest / 1048576) },
   gif: { defaults: GIF_DEFAULTS, dither: GIF_DITHERERS },
   routes: [
-    { method: "POST", path: "/upload", headers: { "X-File-Name": "encodeURIComponent(name)", "Content-Type": "mime" }, desc: "رفع ملف ⇒ { id, url: '/u/<id>' } (سقف الزائر 50MB / الحساب 200MB)"},
+    { method: "POST", path: "/upload", headers: { "X-File-Name": "encodeURIComponent(name)", "Content-Type": "mime", "X-Guest-Id": "uuid التبويب" }, desc: "رفع ملف ⇒ { id, url: '/u/<id>' } (سقف واحد، الرابط مؤقت 7 أيام)"},
     { method: "GET", path: "/upload/:id", desc: "تقرير مسح الملف المخزَّن" },
-    { method: "POST", path: "/gif-local", body: { id: "string", gif: "GIF_OPTS?" }, desc: "فيديو محلي مرفوع ⇒ GIF برابط دائم" },
-    { method: "GET", path: "/u/:id", desc: "الملف (رابط دائم عام)" },
+    { method: "POST", path: "/gif-local", body: { id: "string", gif: "GIF_OPTS?" }, desc: "فيديو محلي مرفوع ⇒ GIF برابط مؤقت" },
+    { method: "GET", path: "/u/:id", desc: "الملف (رابط مؤقت عام 7 أيام)" },
   ],
 };

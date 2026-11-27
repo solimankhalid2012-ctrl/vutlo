@@ -4,7 +4,6 @@ import Header from "../components/common/Header.jsx";
 import Footer from "../components/common/Footer.jsx";
 import Modal from "../components/ui/Modal.jsx";
 import { useLang } from "../context/LangContext.jsx";
-import { getHistory } from "../services/api.js";
 
 const readLocal = () => {
   try { return JSON.parse(localStorage.getItem("vv-history") || "[]"); }
@@ -12,9 +11,8 @@ const readLocal = () => {
 };
 
 /**
- * History — سجل التحميلات السحابي
- * - يدمج السجل المحلي (vv-history) مع GET /api/history ويزيل التكرار حسب الرابط
- * - عمليات حقيقية: فتح • نسخ رابط مشاركة • QR • حذف عنصر • مسح الكل
+ * History — سجل التحميلات المحلي فقط (لا قاعدة مركزية ولا حساب).
+ * عمليات حقيقية: فتح • نسخ رابط مشاركة • QR • حذف عنصر • مسح الكل.
  */
 export default function History() {
   const { t, lang } = useLang();
@@ -22,21 +20,14 @@ export default function History() {
   const [qr, setQr] = useState(null); // العنصر المعروض في نافذة QR
   const [toast, setToast] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const local = readLocal();
-    try {
-      const cloud = await getHistory();
-      // دمج + إزالة تكرار حسب url
-      const seen = new Set();
-      const merged = [...local, ...(Array.isArray(cloud) ? cloud : [])].filter((x) => {
-        if (!x?.url || seen.has(x.url)) return false;
-        seen.add(x.url);
-        return true;
-      });
-      setItems(merged);
-    } catch {
-      setItems(local); // وضع عدم الاتصال: المحلي فقط
-    }
+    const seen = new Set();
+    setItems(local.filter((x) => {
+      if (!x?.url || seen.has(x.url)) return false;
+      seen.add(x.url);
+      return true;
+    }));
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -93,9 +84,9 @@ export default function History() {
 
         {items.length === 0 ? (
           <div className="card mt-6 p-10 text-center">
-            <div className="text-5xl">🕘</div>
+            <div className="text-5xl"></div>
             <p className="mt-3 text-white/60">{t("history.empty")}</p>
-            <a href="/" className="btn-primary mt-4">⚡ {t("nav.home")}</a>
+            <a href="/" className="btn-primary mt-4">{t("nav.home")}</a>
           </div>
         ) : (
           <div className="mt-6 space-y-2">
@@ -103,7 +94,7 @@ export default function History() {
               /* المفتاح لا يكون الرابط وحده: نفس الفيديو قد يُنزَّل أكثر من مرة */
               <div key={`${x.id || x.url}-${i}`} className="card !p-3 flex items-center gap-3">
                 <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-void-700 text-2xl">
-                  {x.thumb ? <img src={x.thumb} alt="" className="h-full w-full object-cover" /> : "🎬"}
+                  {x.thumb ? <img src={x.thumb} alt="" className="h-full w-full object-cover" /> : ""}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold">{x.title || x.url}</div>
@@ -115,10 +106,10 @@ export default function History() {
                     {t("history.open")}
                   </a>
                   <button onClick={() => shareLink(x.url)} className="btn-ghost !px-3 !py-1.5 text-xs">
-                    🔗 {t("history.share")}
+                   {t("history.share")}
                   </button>
                   <button onClick={() => setQr(x)} className="btn-ghost !px-3 !py-1.5 text-xs">
-                    📱 {t("history.qr")}
+                   {t("history.qr")}
                   </button>
                   <button onClick={() => removeOne(x.url)} className="btn-ghost !px-3 !py-1.5 text-xs !border-red-500/40 !text-red-300">
                     {t("history.delete")}
@@ -133,7 +124,7 @@ export default function History() {
       {/* نافذة QR لكل فيديو */}
       <Modal open={!!qr} onClose={() => setQr(null)}>
         <div className="text-center">
-          <h3 className="font-black">📱 QR Code</h3>
+          <h3 className="font-black">QR Code</h3>
           <p className="mt-1 truncate text-xs text-white/50" dir="ltr">{qr?.url}</p>
           {qr && (
             <img
@@ -154,7 +145,7 @@ export default function History() {
               }}
             />
           )}
-          <button onClick={() => setQr(null)} className="btn-primary mt-4 w-full">{t("history.open")} ✓</button>
+          <button onClick={() => setQr(null)} className="btn-primary mt-4 w-full">{t("history.open")}</button>
         </div>
       </Modal>
 

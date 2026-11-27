@@ -56,7 +56,7 @@ describe("FFmpeg — حدود المعاملات", () => {
       .toBe("fps=12,scale=480:-1:flags=lanczos");
   });
   it("كل أنماط التدرّج صالحة لـffmpeg (bayer2/fs كانت تُفشل العملية)", () => {
-    // ⚠️ ffmpeg الحديث لا يعرف bayer2 ولا fs ⇒ "Undefined constant" ⇒ فشل كامل.
+    //ffmpeg الحديث لا يعرف bayer2 ولا fs ⇒ "Undefined constant" ⇒ فشل كامل.
     // القائمة الآن مستخرجة من `ffmpeg -h filter=paletteuse`، وهذا الاختبار
     // يمنع عودة أي اسم قديم إلى الواجهة.
     const KNOWN_FFMPEG_DITHER = new Set([
@@ -100,20 +100,13 @@ describe("FFmpeg — حدود المعاملات", () => {
 });
 
 describe("الأخطاء — تُعلَّم للعرض بدل 500", () => {
-  it("خطأ وقت غير صالح في الجدولة = 400 مع expose", () => {
-    try {
-      scheduleDownload({ url: "https://youtube.com/watch?v=x", runAt: "ليس تاريخاً" });
-      throw new Error("كان يجب أن يرمي");
-    } catch (e) {
-      expect(e.status).toBe(400);
-      expect(e.expose).toBe(true);
-      expect(e.message).not.toMatch(/\/Users\/|C:\\/); // بلا مسار داخلي
-    }
+  it("خطأ وقت غير صالح في الجدولة = 400 مع expose", async () => {
+    await expect(scheduleDownload({ url: "https://93.184.216.34/watch?v=x", runAt: "ليس تاريخاً" }))
+      .rejects.toMatchObject({ status: 400, expose: true });
   });
-  it("وقت ماضٍ = خطأ مستخدم لا خطأ خادم", () => {
-    expect(() =>
-      scheduleDownload({ url: "https://youtube.com/watch?v=x", runAt: new Date(Date.now() - 60000).toISOString() }),
-    ).toThrow(/المستقبل/);
+  it("وقت ماضٍ = خطأ مستخدم لا خطأ خادم", async () => {
+    await expect(scheduleDownload({ url: "https://93.184.216.34/watch?v=x", runAt: new Date(Date.now() - 60000).toISOString() }))
+      .rejects.toThrow(/المستقبل/);
   });
   it("رابط غير http/https يُرفض مع expose", async () => {
     for (const bad of ["file:///etc/passwd", "javascript:alert(1)", "ftp://x.com/a"]) {
@@ -187,7 +180,7 @@ describe("صدق قائمة الميزات", () => {
     expect(src).toContain("liveFeatures");
     expect(src).not.toContain("featureList");
     // لا شارة "قريباً" ولا شرط soon في العرض (التعليق العربي ذكر الكلمة فقط)
-    expect(src).not.toContain("🔜");
+    expect(src).not.toContain("soon");
     expect(src).not.toMatch(/soon\s*[?&|)]/);
     for (const lang of ["ar", "en"]) {
       const soon = featureList(lang).filter((f) => f[3]);

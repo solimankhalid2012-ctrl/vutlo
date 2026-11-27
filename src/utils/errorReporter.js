@@ -3,9 +3,11 @@
  *
  * بدون هذا، أي خطأ يظهر في Console فقط على جهاز المستخدم ولا يصلنا،
  * فيضيع وقت طويل في التخمين. هنا نطبع كل خطأ في الطرفية عند التطوير
- * (بلا حلقات لا نهائية) ونرسل نسخة مختصرة إلى /api/client-error.
+ * (بلا حلقات لا نهائية) ونرسل نسخة مختصرة إلى /api/client-error —
+ * ولا شيء يُرسل إلا بعد موافقة اختيارية صريحة (SEC-04).
  */
 import { currentBuildId } from "./buildStamp.js";
+import { hasOptionalConsent } from "./consent.js";
 
 let installed = false;
 
@@ -38,7 +40,7 @@ function safeStringify(value, max = MAX_CHARS) {
   }
 }
 
-// 🔁 خطأ واحد قد يُطلق عشرات معالجات rejection ⇒ نرسل نسخة واحدة كل 10 ثوانٍ.
+//خطأ واحد قد يُطلق عشرات معالجات rejection ⇒ نرسل نسخة واحدة كل 10 ثوانٍ.
 const seen = new Map();
 function isDuplicate(signature) {
   const now = Date.now();
@@ -50,6 +52,9 @@ function isDuplicate(signature) {
 }
 
 function report(kind, message, stack, extra) {
+  //SEC-04: الإبلاغ اختياري صراحةً. الفحص هنا (لا في main.jsx فقط) يمنع
+  // ErrorBoundary وأي متصل مباشر من الإرسال قبل موافقة المستخدم أو بعد سحبها.
+  if (!hasOptionalConsent()) return;
   // نتجنّب التصعيد: لا نرسل أخطاء Reporting API نفسها.
   if (kind === "client-error-report-failed") return;
 
@@ -60,7 +65,8 @@ function report(kind, message, stack, extra) {
     kind,
     message: clip(text),
     stack: clip(stack || ""),
-    url: clip(typeof location !== "undefined" ? location.href : ""),
+    // المسار فقط: لا نرسل query/hash فقد يحمل رموزاً أو بيانات بحث.
+    url: clip(typeof location !== "undefined" ? location.pathname : ""),
     ua: clip(typeof navigator !== "undefined" ? navigator.userAgent : ""),
     build: currentBuildId(), // ⇐ يميّز خطأ حزمة قديمة عن خطأ برمجي حقيقي
     time: new Date().toISOString(),
@@ -97,7 +103,7 @@ export function reportRenderError(error, componentStack = "") {
 }
 
 // ══════════════════════════════════════════════════════════════
-// 🔬 تتبّع اختياري: أضف ?trace=1 إلى الرابط لإظهار لوحة تعرض أخطاء
+//تتبّع اختياري: أضف ?trace=1 إلى الرابط لإظهار لوحة تعرض أخطاء
 //    المتصفح غير الملتقطة مع الملف والسطر داخل الصفحة نفسها.
 //    السبب: خطأ "Uncaught (in promise) SyntaxError" في كونسول DevTools
 //    يظهر سطره الأول فقط، فنضطر للتخمين من دون تحديد المصدر.

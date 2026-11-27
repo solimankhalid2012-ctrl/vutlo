@@ -94,7 +94,7 @@ export default function PlaylistDownloader() {
           className="input-smart flex-1 text-left"
         />
         <button onClick={analyze} disabled={!url.trim() || loading} className="btn-primary sm:flex-none">
-          {loading ? "⏳…" : "📃 " + t("hero.fetchBtn")}
+          {loading ? "…" : "" + t("hero.fetchBtn")}
         </button>
       </div>
 
@@ -113,19 +113,19 @@ export default function PlaylistDownloader() {
         </label>
       </div>
 
-      {error && <div className="mt-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">⚠️ {error}</div>}
+      {error && <div className="mt-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
 
       <AnimatePresence>
         {pl && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-black">📃 {pl.title} — {pl.count} {t("playlist.videos")}</h3>
+              <h3 className="font-black">{pl.title} — {pl.count} {t("playlist.videos")}</h3>
               <div className="flex items-center gap-2">
                 <button onClick={toggleAll} className="btn-ghost !py-2 text-xs">
                   {selected.size === pl.entries.length ? t("playlist.none") : t("playlist.all")}
                 </button>
                 <button onClick={downloadAll} disabled={bulk || selected.size === 0} className="btn-primary !py-2 text-sm">
-                  {bulk ? "⏳…" : `⬇️ ${t("preview.downloadBtn")} (${selected.size})`}
+                  {bulk ? "…" : `${t("preview.downloadBtn")} (${selected.size})`}
                 </button>
               </div>
             </div>
@@ -139,7 +139,7 @@ export default function PlaylistDownloader() {
                     <span className="min-w-0 flex-1 truncate text-sm">{v.title}</span>
                     {st ? (
                       <span className={`shrink-0 text-xs font-bold ${st.status === "done" ? "text-emerald" : st.status === "error" ? "text-red-400" : "text-mint"}`}>
-                        {st.status === "done" ? "✅" : st.status === "error" ? "❌" : `${Math.round(st.progress || 0)}%`}
+                        {st.status === "done" ? "" : st.status === "error" ? "" : `${Math.round(st.progress || 0)}%`}
                       </span>
                     ) : (
                       <span className="shrink-0 text-xs text-white/30">·</span>

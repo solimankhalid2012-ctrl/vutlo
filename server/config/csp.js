@@ -8,7 +8,7 @@ export function sha256Base64(text) {
 /**
  * سياسة أمان المحتوى (CSP) — مصدر واحد للحقيقة.
  *
- * ⚠️ المشكلة التي أصلحناها: `helmet()` بلا تخصيص ⇒ CSP الافتراضي:
+ *المشكلة التي أصلحناها: `helmet()` بلا تخصيص ⇒ CSP الافتراضي:
  *   • script-src 'self'  ⇒ يحجب السكربتين inline في index.html، وخصوصاً
  *     سكربت ضبط اللغة/الاتجاه قبل الرسم ⇒ الوميض الأحمر يعود، وأي خطأ
  *     قبل تحميل React يظهر كـ"Unexpected end of JSON input".
@@ -19,7 +19,7 @@ export function sha256Base64(text) {
  *  - السكربتان تُسمح لهما بـsha256 **لا** بـ'unsafe-inline'، فأي سكربت آخر
  *    مُدرج لاحقاً يظل محجوباً. البصمات متطابقة في index.html و dist/index.html
  *    (Vite لا يمسّ نص السكربتات) ⇒ تعمل في dev و prod.
- *    ⚠️ بعد أي تعديل على محتوى السكربتات شغّل `node csp-hashes.mjs`،
+ *   بعد أي تعديل على محتوى السكربتات شغّل `node csp-hashes.mjs`،
  *    و`tests/csp.test.js` يفشل إن نسيت.
  *  - 'unsafe-inline' في style-src فقط: React يضبط style={{...}} داخل JSX،
  *    وخطوط Google من fonts.googleapis.com.
@@ -44,13 +44,13 @@ export const CSP_DIRECTIVES = {
   objectSrc: ["'none'"],
   formAction: ["'self'"],
   frameAncestors: ["'self'"],
-  // 🔒 بلا 'unsafe-inline': السكربتان المسموحتان ببصمة فقط
+  //بلا 'unsafe-inline': السكربتان المسموحتان ببصمة فقط
   scriptSrc: ["'self'", ...CSP_SCRIPT_HASHES],
   scriptSrcAttr: ["'none'"],
-  // ⚠️ 'unsafe-inline' هنا مقصود ومحدود: أنماط React داخل JSX + خطوط Google
+  //'unsafe-inline' هنا مقصود ومحدود: أنماط React داخل JSX + خطوط Google
   styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
   fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
-  // المصغّرات تأتي من منصة رابط المستخدم (1000+ موقع) ⇒ نحتاج https:،
+  // المصغّرات تأتي من منصة رابط المستخدم (كل ما يدعمه yt-dlp) ⇒ نحتاج https:،
   // وblob: للمعاينات المحلية. البديل الأضيق: بروكسي مصغّرات من السيرفر.
   imgSrc: ["'self'", "data:", "blob:", "https:"],
   mediaSrc: ["'self'", "data:", "blob:", "https:"],

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { installErrorReporting } from "../src/utils/errorReporter.js";
+import { installErrorReporting, reportRenderError } from "../src/utils/errorReporter.js";
+import { CONSENT_KEY } from "../src/utils/consent.js";
 
 /**
  * نستورد الوحدة مرّة واحدة: المستمعون يُركّبون على window المشترك،
@@ -15,6 +16,7 @@ describe("مُبلّغ أخطاء المتصفح", () => {
   let beaconSpy;
 
   beforeEach(() => {
+    localStorage.setItem(CONSENT_KEY, "all");
     beaconSpy = vi.fn(() => true);
     Object.defineProperty(globalThis.navigator, "sendBeacon", {
       value: beaconSpy,
@@ -96,5 +98,40 @@ describe("مُبلّغ أخطاء المتصفح", () => {
     window.dispatchEvent(new ErrorEvent("error", { message: "x".repeat(5000) }));
     const p = await payloadOf(beaconSpy.mock.calls[0]);
     expect(p.message.length).toBeLessThanOrEqual(800);
+  });
+
+  it("SEC-04: لا يُرسل أي شيء قبل الموافقة ولا بعد سحبها", async () => {
+    installErrorReporting();
+    localStorage.removeItem(CONSENT_KEY);
+    window.dispatchEvent(new ErrorEvent("error", { message: "no-consent-1" }));
+    expect(beaconSpy).not.toHaveBeenCalled();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+
+    localStorage.setItem(CONSENT_KEY, "all");
+    window.dispatchEvent(new ErrorEvent("error", { message: "with-consent-2" }));
+    expect(beaconSpy).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem(CONSENT_KEY, "essential");
+    window.dispatchEvent(new ErrorEvent("error", { message: "withdrawn-3" }));
+    expect(beaconSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("لا يرسل query/hash من عنوان الصفحة", async () => {
+    installErrorReporting();
+    window.dispatchEvent(new ErrorEvent("error", { message: "no-query-leak" }));
+    const p = await payloadOf(beaconSpy.mock.calls[0]);
+    expect(p.url).not.toContain("?");
+    expect(p.url).not.toContain("#");
+  });
+
+  it("SEC-05: ErrorBoundary لا يتجاوز بوابة الموافقة", async () => {
+    localStorage.removeItem(CONSENT_KEY);
+    reportRenderError(new Error("boundary-no-consent"), "stack");
+    expect(beaconSpy).not.toHaveBeenCalled();
+
+    localStorage.setItem(CONSENT_KEY, "all");
+    reportRenderError(new Error("boundary-with-consent"), "stack");
+    expect(beaconSpy).toHaveBeenCalledTimes(1);
+    expect((await payloadOf(beaconSpy.mock.calls[0])).kind).toBe("react-render-error");
   });
 });

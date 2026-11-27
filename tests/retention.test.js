@@ -10,7 +10,7 @@ import { DOWNLOAD_DIR } from "../server/services/paths.js";
 import { sweepOldFiles, isJobArtifact, FILE_TTL_MS } from "../server/services/retention.js";
 
 /** اسم ملف فريد لكل اختبار حتى لا يصطدم الملفوف Maverick.
- *  ⚠️ لا بد أن يبدأ بـ`job_`: التنظيف يقتصر على مخرجات التطبيق (isJobArtifact)،
+ * لا بد أن يبدأ بـ`job_`: التنظيف يقتصر على مخرجات التطبيق (isJobArtifact)،
  *  فأي اسم آخر لن يُحذف أصلاً — وهذا ما تحرسه اختبارات النطاق أدناه. */
 let tag = "";
 const name = (base) => `job_t${tag}_${base}`;
@@ -96,7 +96,7 @@ describe("نطاق التنظيف: مخرجات التطبيق فقط", () => {
 
   it("isJobArtifact يرفض ما ليس من مخرجاتنا", () => {
     for (const n of [
-      ".gitkeep", // ⬅ ما حذفه التنظيف سابقاً بالخطأ (ملف متتبَّع في git)
+      ".gitkeep", //ما حذفه التنظيف سابقاً بالخطأ (ملف متتبَّع في git)
       ".env", "index.html", "config.json",
       "notes.txt", "myjob_x.mp4", // job_ في وسط الاسم لا تكفي
       "job_.mp4", // بلا معرّف

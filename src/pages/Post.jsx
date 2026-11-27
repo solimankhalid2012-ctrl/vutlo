@@ -29,7 +29,7 @@ export default function Post() {
       </Helmet>
       <Header />
       <main className="mx-auto max-w-3xl px-4 py-10">
-        <nav className="text-xs text-white/40">🏠 {t("nav.home")} / 📝 Blog / {c.title.slice(0, 30)}…</nav>
+        <nav className="text-xs text-white/40">{t("nav.home")} /Blog / {c.title.slice(0, 30)}…</nav>
         <div className="mt-3 text-5xl">{post.icon}</div>
         <h1 className="mt-2 text-3xl font-black leading-tight">{c.title}</h1>
         <p className="mt-2 text-sm text-white/45" dir="ltr">{post.date} • Vutlo</p>
@@ -37,10 +37,10 @@ export default function Post() {
           {c.body.map((p, i) => <p key={i}>{p}</p>)}
         </article>
         <div className="card mt-6 !border-emerald/30">
-          <h3 className="font-black">⚡ {ar ? "جرّب بنفسك الآن" : "Try it yourself now"}</h3>
+          <h3 className="font-black">{ar ? "جرّب بنفسك الآن" : "Try it yourself now"}</h3>
           <div className="mt-3"><LinkInput compact /></div>
         </div>
-        <h3 className="mt-8 font-black">📚 {ar ? "اقرأ أيضاً" : "Related"}</h3>
+        <h3 className="mt-8 font-black">{ar ? "اقرأ أيضاً" : "Related"}</h3>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           {related.map((r) => {
             const rc = r[lang] || r.en;

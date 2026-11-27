@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useLang } from "../../context/LangContext.jsx";
 import { siteUrl, socialLinks } from "../../config/site.js";
 import { toolsLabel, TOOLS_EMOJI } from "../../config/tools.js";
+import { OPERATOR } from "../../data/legal.js";
 import { Logo } from "./Logo.jsx";
 
 /** شعارات الحسابات — تُعرض فقط إن ضُبط رابطها في البيئة */
@@ -22,7 +23,7 @@ export default function Footer() {
   const { t, lang } = useLang();
   const ar = lang === "ar";
 
-  // ⚠️ كانت روابط الحسابات الثلاث ثابتة على صفحات عامة (github.com/twitter.com/
+  //كانت روابط الحسابات الثلاث ثابتة على صفحات عامة (github.com/twitter.com/
   // discord.com) لا حسابات المشروع ⇒ تبدو روابط رسمية وهي ليست كذلك.
   // الآن تُقرأ من متغيّرات البيئة ولا يظهر إلا ما ضُبط فعلاً.
   const SOCIAL = socialLinks();
@@ -75,8 +76,11 @@ export default function Footer() {
       title: t("footer.legal"),
       items: (
         <ul className="space-y-2.5">
-          {["privacy", "terms"].map((k) => (
-            <li key={k}><Link to={`/${k}`} className="text-sm text-white/60 hover:text-emerald hover:ltr:translate-x-1 hover:rtl:-translate-x-1 transition-all">{t(`nav.${k}`)}</Link></li>
+          {[
+            ["privacy", "/privacy"], ["terms", "/terms"], ["cookies", "/cookies"],
+            ["dmca", "/dmca"], ["myData", "/my-data"],
+          ].map(([k, to]) => (
+            <li key={k}><Link to={to} className="text-sm text-white/60 hover:text-emerald hover:ltr:translate-x-1 hover:rtl:-translate-x-1 transition-all">{t(`nav.${k}`)}</Link></li>
           ))}
         </ul>
       ),
@@ -84,7 +88,7 @@ export default function Footer() {
   ];
 
   return (
-    // ⚠️ overflow-hidden مقصود: التوهج 600px يتمركز فيخرج 110px عن كل جانب
+    //overflow-hidden مقصود: التوهج 600px يتمركز فيخرج 110px عن كل جانب
     // على شاشة 390 ⇒ كان يمرّر الصفحة كلها أفقياً على الهاتف.
     <footer className="relative overflow-hidden border-t border-white/10 bg-gradient-to-t from-void via-void-50 to-transparent">
       {/* توهج خلفي */}
@@ -103,9 +107,11 @@ export default function Footer() {
         <div className="mt-12 pt-8 border-t border-white/10">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-white/40 md:justify-start">
-              <span>© 2026 Vutlo. {t("footer.rights")}</span>
+              <span>© 2026 {OPERATOR.name}. {t("footer.rights")}</span>
               <span className="hidden sm:inline">•</span>
-              <span className="text-emerald/50 font-medium">{t("footer.disclaimerTitle").replace("⚖️ ", "")}</span>
+              <span className="text-emerald/50 font-medium">{t("footer.disclaimerTitle").replace("", "")}</span>
+              <span className="hidden sm:inline">•</span>
+              <span>{t("footer.developer")}</span>
               {SITE && (
                 <>
                   <span className="hidden sm:inline">•</span>
@@ -116,7 +122,7 @@ export default function Footer() {
                     className="inline-flex items-center gap-1 font-bold text-emerald hover:text-mint transition-colors"
                     data-testid="footer-site"
                   >
-                    🌐 {ar ? "الموقع" : "Website"}
+                   {ar ? "الموقع" : "Website"}
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
                   </a>
                 </>

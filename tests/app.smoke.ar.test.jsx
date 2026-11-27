@@ -14,9 +14,8 @@ import { act } from "react";
 
 const ROUTES = [
   "/", "/download", "/lab", "/history", "/features", "/about",
-  "/contact", "/privacy", "/terms", "/blog",
-  "/login", "/register", "/admin/login", "/admin/users",
-  "/admin/analytics", "/admin", "/blog/some-article-slug", "/no-such-page",
+  "/contact", "/privacy", "/terms", "/cookies", "/dmca", "/my-data", "/legal", "/blog",
+  "/admin/login", "/admin", "/blog/some-article-slug", "/no-such-page",
 ];
 
 const json = (data, ok = true, status = 200) => ({
@@ -28,16 +27,7 @@ const json = (data, ok = true, status = 200) => ({
 
 function mockFetch(url = "") {
   const u = String(url);
-  if (u.includes("/api/auth/me")) return json({ error: "غير مصرح" }, false, 401);
   if (u.includes("/api/posts")) return json({ slug: "some-article-slug", title: "مقال" });
-  if (u.includes("/api/history")) {
-    // رابطان متطابقان عمداً: السجل قد يحتوي نفس الفيديو أكثر من مرة،
-    // ويجب ألا يطلق ذلك تحذير "same key".
-    return json([
-      { id: "h1", url: "https://youtu.be/dup", title: "أول", thumb: "", at: 2 },
-      { id: "h2", url: "https://youtu.be/dup", title: "ثاني", thumb: "", at: 1 },
-    ]);
-  }
   return json({});
 }
 
@@ -78,7 +68,7 @@ beforeAll(async () => {
   document.body.innerHTML = '<div id="root"></div>';
   window.history.pushState({}, "", "/");
 
-  // 🔑 العربية قبل أي استيراد للتطبيق
+  //العربية قبل أي استيراد للتطبيق
   localStorage.setItem("vv-lang", "ar");
 
   await act(async () => { await import("../src/main.jsx"); });
@@ -96,7 +86,12 @@ beforeEach(() => {
   consoleErrors = [];
   consoleWarns = [];
   unhandled = [];
-  // ⚠️ لا بد من إعادة التركيب في كل اختبار: إعداد vite.config.js فيه
+  // رابطان متطابقان عمداً في السجل المحلي: الصفحة تزيل التكرار بلا تحذير key.
+  localStorage.setItem("vv-history", JSON.stringify([
+    { id: "h1", url: "https://youtu.be/dup", title: "أول", thumb: "", at: 2 },
+    { id: "h2", url: "https://youtu.be/dup", title: "ثاني", thumb: "", at: 1 },
+  ]));
+  //لا بد من إعادة التركيب في كل اختبار: إعداد vite.config.js فيه
   // restoreMocks: true، فيُعاد أي spy بعد أول اختبار، فتصبح كل
   // تأكيدات console أدناه فارغة/مضلّلة إن رُكّبت مرة واحدة في beforeAll.
   globalThis.fetch = async (url) => mockFetch(url);
@@ -148,7 +143,7 @@ describe("النسخة العربية من كل الصفحات", () => {
 
   it("يعرض رابطاً واحداً للتكرارات بلا تحذير مفتاح مكرر", async () => {
     const root = await navigate("/history");
-    // السجل المُحاكى فيه نفس الرابط مرتين (h1/h2) — الصفحة تزيل التكرار
+    // السجل المحلي فيه نفس الرابط مرتين (h1/h2) — الصفحة تزيل التكرار
     expect(root.textContent).toContain("أول");
     expect(root.textContent).not.toContain("ثاني");
     const problems = [...consoleErrors, ...consoleWarns].filter(

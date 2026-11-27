@@ -1,15 +1,8 @@
 // ── طبقة الاتصال بالباكند ──
 import { getAdvOptions } from "../hooks/useAdvOptions.js";
+import { guestHeaders } from "../utils/guest.js";
 
 const BASE = import.meta.env.VITE_API_URL || "";
-
-// توكن المستخدم (النقاط) يُرفق تلقائياً إن وُجد — دون كسر وضع الضيف
-function userHeader() {
-  try {
-    const t = localStorage.getItem("vv-token");
-    return t ? { Authorization: `Bearer ${t}` } : {};
-  } catch { return {}; }
-}
 
 /**
  * تحليل JSON بأمان: استجابة فارغة أو غير JSON تعيد {} بدل رمي
@@ -27,9 +20,8 @@ async function req(path, options = {}) {
   try {
     res = await fetch(`${BASE}${path}`, {
       ...rest,
-      // ندمج headers بعد options حتى لا يسقط options.headers الترويسة
-      // المحسوبة (Authorization) — كان {...options} بعدها يُلغيها بالكامل.
-      headers: { "Content-Type": "application/json", ...userHeader(), ...headers },
+      // ندمج headers بعد options حتى لا يُسقط options.headers ترويسة الضيف.
+      headers: { "Content-Type": "application/json", ...guestHeaders(), ...headers },
     });
   } catch {
     const e = new Error("تعذّر الاتصال بالخادم — تأكد أن الخادم يعمل");
@@ -62,7 +54,7 @@ export const startDownload = (url, { quality, format, extra, gif } = {}) => {
   );
   return req("/api/download", {
     method: "POST",
-    // 🎞️ gif: خيارات صورة GIF — تُرسل فقط مع format=gif (الخادم يقرؤها عندها)
+    //gif: خيارات صورة GIF — تُرسل فقط مع format=gif (الخادم يقرؤها عندها)
     body: JSON.stringify({
       url, quality, format, ...stored, ...explicit,
       ...(format === "gif" && gif ? { gif } : {}),
@@ -70,38 +62,36 @@ export const startDownload = (url, { quality, format, extra, gif } = {}) => {
   });
 };
 
-export const getHistory = () => req("/api/history").then(asArray);
-
-/** ✉️ نموذج التواصل */
+/**نموذج التواصل */
 export const postContact = (data) => req("/api/contact", { method: "POST", body: JSON.stringify(data) });
 
-/** 📃 POST /api/playlist — عناصر قائمة تشغيل/قناة */
+/**POST /api/playlist — عناصر قائمة تشغيل/قناة */
 export const fetchPlaylist = (url) =>
   req("/api/playlist", { method: "POST", body: JSON.stringify({ url }) }).then((d) => ({
     ...asObject(d),
     entries: asArray(d?.entries),
   }));
 
-/** 📊 GET /api/job/:id — حالة مهمة + تقدم حي */
+/**GET /api/job/:id — حالة مهمة + تقدم حي */
 export const getJob = (id) => req(`/api/job/${id}`).then(asObject);
 
-/** ❌ DELETE /api/job/:id — إلغاء مهمة جارية */
+/**DELETE /api/job/:id — إلغاء مهمة جارية */
 export const cancelJob = (id) => req(`/api/job/${id}`, { method: "DELETE" });
 
-/** ⏰ الجدولة */
+/**الجدولة */
 export const scheduleDownload = (payload) => req("/api/schedule", { method: "POST", body: JSON.stringify(payload) });
 export const getSchedules = () => req("/api/schedules").then(asArray);
 export const cancelSchedule = (id) => req(`/api/schedule/${id}`, { method: "DELETE" });
 
-/** 🔄 FFmpeg: تحويل / ضغط / GIF */
+/**FFmpeg: تحويل / ضغط / GIF */
 export const convertJob = (jobId, target) => req("/api/convert", { method: "POST", body: JSON.stringify({ jobId, target }) });
 export const compressJob = (jobId, crf = 28) => req("/api/compress", { method: "POST", body: JSON.stringify({ jobId, crf }) });
 export const gifJob = (jobId, opts = {}) => req("/api/gif", { method: "POST", body: JSON.stringify({ jobId, ...opts }) });
 
-/** 💾 POST /api/save-desktop — ينسخ ملفاً مكتملاً إلى سطح مكتب هذا الجهاز */
+/**POST /api/save-desktop — ينسخ ملفاً مكتملاً إلى سطح مكتب هذا الجهاز */
 export const saveToDesktop = (file) => req("/api/save-desktop", { method: "POST", body: JSON.stringify({ file }) }).then(asObject);
 
-/** 🧑‍💻 توثيق API العام */
+/**توثيق API العام */
 export const getApiDocs = () => req("/api/docs").then(asObject);
 
 /**

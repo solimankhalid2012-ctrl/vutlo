@@ -119,7 +119,7 @@ function assertOutput(out) {
   return size;
 }
 
-/** 🔄 تحويل الصيغة: MP4 ↔ MKV ↔ WEBM ↔ AVI + استخراج MP3 */
+/**تحويل الصيغة: MP4 ↔ MKV ↔ WEBM ↔ AVI + استخراج MP3 */
 export async function convertTo(jobIdOrPath, target) {
   if (!CONVERTIBLE.has(target)) throw userError("صيغة الهدف غير مدعومة");
   return withSlot(async () => {
@@ -140,7 +140,7 @@ export async function convertTo(jobIdOrPath, target) {
   });
 }
 
-/** 🗜️ ضغط الفيديو (CRF أعلى = حجم أصغر؛ الافتراضي 28 متوازن) */
+/**ضغط الفيديو (CRF أعلى = حجم أصغر؛ الافتراضي 28 متوازن) */
 export async function compressVideo(jobIdOrPath, crf = 28) {
   const c = Math.min(Math.max(Number(crf) || 28, 18), 40);
   return withSlot(async () => {
@@ -165,7 +165,7 @@ export async function compressVideo(jobIdOrPath, crf = 28) {
 }
 
 /** أنماط الـdithering المدعومة في paletteuse (أسماء مقبولة فقط).
- *  ⚠️ كانت القائمة هنا bayer2 و fs — وهما **غير صالحين** في ffmpeg الحديث
+ * كانت القائمة هنا bayer2 و fs — وهما **غير صالحين** في ffmpeg الحديث
  *  (اختُبرا على ffmpeg 9 ⇒ "Undefined constant") فكان اختيارهما من الواجهة
  *  يُفشل عملية التحويل كاملة. القائمةbelow من `ffmpeg -h filter=paletteuse`. */
 export const GIF_DITHERERS = ["none", "bayer", "heckbert", "floyd_steinberg", "sierra2", "sierra2_4a", "sierra3", "burkes", "atkinson"];
@@ -233,7 +233,7 @@ export function gifOutputName(base, o) {
   return `${base}_${tag}.gif`;
 }
 
-/** 🎞️ لوحتا ألوان مرحلتان (palettegen ثم paletteuse) — جوهر جودة GIF.
+/**لوحتا ألوان مرحلتان (palettegen ثم paletteuse) — جوهر جودة GIF.
  *  مفصولة عن مسار الملف عمداً ليستخدمها رفعُ الملف المحلي: ما المهم هو
  *  «مسار دخل + مسار خرج + خيارات» لا أن يكون المصدر مهمة تحميل. */
 /** ترويسة paletteuse: اسم من القائمة الصالحة + bayer_scale عند اللزوم */
@@ -261,7 +261,7 @@ async function renderGif(input, out, options) {
   return assertOutput(out);
 }
 
-/** 🎞️ تحويل مقطع إلى GIF متحرك (لوحة ألوان مزدوجة لجودة عالية) */
+/**تحويل مقطع إلى GIF متحرك (لوحة ألوان مزدوجة لجودة عالية) */
 export async function videoToGif(jobIdOrPath, opts = {}) {
   const options = clampGifArgs(opts);
   return withSlot(async () => {
@@ -273,7 +273,7 @@ export async function videoToGif(jobIdOrPath, opts = {}) {
   });
 }
 
-/** 🎞️ GIF من أي مسار فيديو على القرص (للملف المرفوع محلياً).
+/**GIF من أي مسار فيديو على القرص (للملف المرفوع محلياً).
  *  لا يمرّ عبر resolveInput لأن الملف ليس مهمة تحميل واسمه مُعرّف غير مسمّى. */
 export async function gifFromPath(inputPath, outPath, opts = {}) {
   const options = clampGifArgs(opts);

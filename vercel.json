@@ -6,8 +6,16 @@
       "destination": "https://vutlo.onrender.com/api/:path*"
     },
     {
+      "source": "/u/:path*",
+      "destination": "https://vutlo.onrender.com/u/:path*"
+    },
+    {
       "source": "/files/:path*",
       "destination": "https://vutlo.onrender.com/files/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

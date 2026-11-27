@@ -1,34 +1,34 @@
 // ── مدونة Vutlo — مقالات حقيقية (ar/en + fallback en) ──
 export const POSTS = [
   {
-    slug: "tiktok-no-watermark", icon: "🎵", date: "2026-09-20",
+    slug: "tiktok-no-watermark", icon: "•", date: "2026-09-20",
     ar: {
-      title: "تحميل فيديوهات TikTok بدون علامة مائية: الدليل الكامل",
-      excerpt: "لماذا تظهر العلامة المائية وكيف يزيلها Vutlo تلقائياً بجودة أصلية.",
+      title: "فيديوهات TikTok: ما الجودة التي يمكن تحميلها فعلاً؟",
+      excerpt: "لماذا تظهر العلامة المائية، وما الذي يوفّره المصدر فعلاً لتحميل مقاطعك.",
       body: [
         "تضيف TikTok علامة مائية متحركة (اسم المستخدم + الشعار) لحماية صنّاع المحتوى، لكنها تفسد إعادة الاستخدام المشروع لمقاطعك الخاصة.",
-        "الصق رابط الفيديو في Vutlo وسيكتشف المنصة خلال أجزاء من الثانية، ثم يجلب النسخة الأصلية بدون علامة مائية بجودة تصل إلى 1080p أو أعلى.",
+        "الصق رابط الفيديو في Vutlo وسيكتشف المنصة خلال أجزاء من الثانية، ثم يجلب الجودة والصيغة التي يوفرها المصدر. لا نزيل العلامات المائية ولا نتجاوز قيود المنصة.",
         "تذكير قانوني: حمّل فقط مقاطعك الخاصة أو المحتوى المرخّص لك، واحترم حقوق صنّاع المحتوى دائماً.",
       ],
     },
     en: {
-      title: "TikTok Videos Without Watermark: The Complete Guide",
-      excerpt: "Why the watermark exists and how Vutlo removes it automatically in original quality.",
+      title: "TikTok Videos: What Quality Can You Actually Download?",
+      excerpt: "Why the watermark exists, and what the source really provides for your own clips.",
       body: [
         "TikTok adds a moving watermark (username + logo) to protect creators, but it ruins legitimate reuse of your own clips.",
-        "Paste the link into Vutlo: it detects the platform in milliseconds, then fetches the original watermark-free version up to 1080p or higher.",
+        "Paste the link into Vutlo: it detects the platform in milliseconds, then fetches the quality and format the source provides. We do not remove watermarks or bypass platform restrictions.",
         "Legal reminder: only download your own clips or licensed content, and always respect creators' rights.",
       ],
     },
   },
   {
-    slug: "youtube-8k-guide", icon: "▶️", date: "2026-09-18",
+    slug: "youtube-8k-guide", icon: "•", date: "2026-09-18",
     ar: {
       title: "تحميل فيديوهات YouTube حتى 8K: كل ما تحتاج معرفته",
       excerpt: "الفرق بين 720p و4K و8K، وكيف تختار الجودة المناسبة لجهازك ومساحتك.",
       body: [
         "يرفع صنّاع المحتوى نسخاً بجودات متعددة؛ فيديو 8K قد يتجاوز 500MB للدقائق بينما 720p يكفي للهاتف ويوفّر 80% من الحجم.",
-        "مساعد AI في Vutlo يقترح الجودة حسب سرعة شبكتك تلقائياً، ويمكنك التبديل اليدوي من 144p حتى 4320p.",
+        "اختر الجودة يدوياً من القائمة المتاحة (قد تصل إلى 4320p إن وفّرها المصدر)؛ لا يوجد مساعد AI في الإصدار الحالي.",
         "نصيحة: للأرشفة اختر MKV، وللمشاركة السريعة MP4 بجودة 1080p — أفضل توازن حجم/جودة.",
       ],
     },
@@ -37,20 +37,20 @@ export const POSTS = [
       excerpt: "720p vs 4K vs 8K, and how to pick the right quality for your device and storage.",
       body: [
         "Creators upload multiple renditions; an 8K video can exceed 500MB for minutes while 720p is enough for phones and saves 80% of size.",
-        "The AI assistant in Vutlo suggests quality from your network speed automatically, or switch manually from 144p to 4320p.",
+        "Choose the quality manually from the available list (up to 4320p when the source provides it); there is no AI assistant in the current version.",
         "Tip: MKV for archiving, 1080p MP4 for quick sharing — the best size/quality balance.",
       ],
     },
   },
   {
-    slug: "mp3-320kbps", icon: "🎧", date: "2026-09-15",
+    slug: "mp3-320kbps", icon: "•", date: "2026-09-15",
     ar: {
       title: "استخراج الصوت MP3 بجودة 320kbps من أي فيديو",
       excerpt: "حوّل المحاضرات والبودكاست والأغاني إلى صوت نقي بخطوة واحدة.",
       body: [
         "اختر صيغة MP3 وسيستخرج السيرفر المسار الصوتي عبر FFmpeg بأعلى جودة 320kbps مع الحفاظ على البيانات الوصفية.",
         "مثالي للمحاضرات الطويلة: ملف ساعة كاملة بحجم ~140MB فقط بدل غيغابايتات الفيديو.",
-        "يعمل مع YouTube وSoundCloud و1000+ موقع آخر بنفس الزر.",
+        "يعمل مع YouTube وSoundCloud وأي رابط آخر يدعمه محرك yt-dlp بنفس الزر.",
       ],
     },
     en: {
@@ -59,39 +59,39 @@ export const POSTS = [
       body: [
         "Pick MP3 and the server extracts the audio track via FFmpeg at top 320kbps quality, preserving metadata.",
         "Perfect for long lectures: a full hour is only ~140MB instead of gigabytes of video.",
-        "Works with YouTube, SoundCloud and 1000+ other sites with the same button.",
+        "Works with YouTube, SoundCloud and any other URL supported by the yt-dlp engine with the same button.",
       ],
     },
   },
   {
-    slug: "playlist-downloader", icon: "📃", date: "2026-09-12",
+    slug: "playlist-downloader", icon: "•", date: "2026-09-12",
     ar: {
-      title: "تحميل قوائم التشغيل والقنوات كاملة بضغطة واحدة",
-      excerpt: "أرشف كورساً كاملاً أو قناتك المفضلة دون تكرار اللصق لكل فيديو.",
+      title: "تحميل قوائم التشغيل بضغطة واحدة",
+      excerpt: "أرشف كورساً كاملاً دون تكرار اللصق لكل فيديو.",
       body: [
-        "الصق رابط القائمة أو القناة في تبويب Playlist وستُعرض كل الفيديوهات مع تحديد جماعي وخيار إلغاء عناصر.",
+        "الصق رابط القائمة في تبويب Playlist وستُعرض الفيديوهات مع تحديد جماعي وخيار إلغاء عناصر.",
         "يُحمّل النظام الفيديوهات بالتتابع مع تقدّم حي لكل عنصر، ويمكنك ترك المتصفح يعمل في الخلفية.",
         "للقوائم الضخمة (100+ فيديو) استخدم جودة 720p لتسريع الأرشفة وتوفير المساحة.",
       ],
     },
     en: {
-      title: "Download Full Playlists & Channels in One Click",
-      excerpt: "Archive an entire course or favorite channel without pasting every link.",
+      title: "Download Full Playlists in One Click",
+      excerpt: "Archive an entire course without pasting every link.",
       body: [
-        "Paste the playlist or channel URL in the Playlist tab: all videos appear with bulk select and per-item skip.",
+        "Paste the playlist URL in the Playlist tab: videos appear with bulk select and per-item skip.",
         "The system downloads sequentially with live per-item progress — leave the tab running in the background.",
         "For huge lists (100+ videos) use 720p to archive faster and save space.",
       ],
     },
   },
   {
-    slug: "is-downloading-legal", icon: "⚖️", date: "2026-09-10",
+    slug: "is-downloading-legal", icon: "•", date: "2026-09-10",
     ar: {
       title: "هل تحميل الفيديوهات قانوني؟ شرح DMCA ببساطة",
       excerpt: "متى يكون التحميل مسموحاً ومتى يعرضك للمساءلة — القواعد الذهبية.",
       body: [
         "القاعدة الذهبية: حمّل ما تملكه (مقاطعك، مشترياتك) أو ما رُخّص علناً (Creative Commons، الملكية العامة).",
-        "نظام DMCA يتيح لأصحاب الحقوق طلب إزالة المحتوى؛ موقعنا أداة تقنية لا تستضيف أي ملف والمستخدم مسؤول عن استخدامه.",
+        "نظام DMCA يتيح لأصحاب الحقوق طلب إزالة المحتوى؛ موقعنا أداة تقنية نحتفظ بملفات مؤقتة ومرفوعات لمدد محددة (انظر سياسة الخصوصية)، والمستخدم مسؤول عن استخدامه.",
         "للاستخدام العادل (تعليم، نقد، بحث) قواعد تختلف بين الدول — استشر مختصاً عند الشك.",
       ],
     },
@@ -100,13 +100,13 @@ export const POSTS = [
       excerpt: "When downloading is fine and when it isn't — the golden rules.",
       body: [
         "Golden rule: download what you own (your clips, purchases) or what's publicly licensed (Creative Commons, public domain).",
-        "DMCA lets rights holders request takedowns; our site is a utility that hosts nothing — users are responsible for their use.",
+        "DMCA lets rights holders request takedowns; our site is a utility that keeps temporary files and uploads for limited periods (see the privacy policy) — users are responsible for their use.",
         "Fair use (education, critique, research) varies by country — consult a professional when in doubt.",
       ],
     },
   },
   {
-    slug: "compress-video", icon: "🗜️", date: "2026-09-08",
+    slug: "compress-video", icon: "•", date: "2026-09-08",
     ar: {
       title: "ضغط الفيديو بدون فقدان ملحوظ: ما هو CRF؟",
       excerpt: "قلّص حجم ملفاتك 50-70% بإعداد واحد عبر أداة الضغط المدمجة.",
@@ -127,7 +127,7 @@ export const POSTS = [
     },
   },
   {
-    slug: "gif-from-video", icon: "🎞️", date: "2026-09-05",
+    slug: "gif-from-video", icon: "•", date: "2026-09-05",
     ar: {
       title: "تحويل أي مقطع إلى GIF متحرك عالي الجودة",
       excerpt: "لوحة ألوان مزدوجة و12 إطاراً بالثانية — GIFs نظيفة للمشاركة.",
@@ -148,7 +148,7 @@ export const POSTS = [
     },
   },
   {
-    slug: "schedule-downloads", icon: "⏰", date: "2026-09-02",
+    slug: "schedule-downloads", icon: "•", date: "2026-09-02",
     ar: {
       title: "جدولة التحميلات: حمّل ليلاً ووفّر باقتك",
       excerpt: "اضبط الوقت وسيبدأ السيرفر تلقائياً — مع إلغاء في أي لحظة.",

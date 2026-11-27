@@ -8,7 +8,7 @@ import { QUALITIES, FORMATS } from "../utils/detectors.js";
 export const TOOLS = [
   {
     id: "video",
-    icon: "🎬",
+    icon: "MP4",
     kind: "video",
     // mp3 هنا أيضاً: نفس رابط الفيديو، لكن المستخدم يستخرج الصوت مباشرة
     // (yt-dlp: -f ba/b -x --audio-format mp3 --audio-quality 320K) بلا
@@ -17,13 +17,13 @@ export const TOOLS = [
     qualities: true,
     label: { ar: "فيديو", en: "Video" },
     hint: {
-      ar: "تنزيل الفيديو بجودة تصل إلى 8K — أو الصوت فقط MP3",
-      en: "Download the video up to 8K — or audio only as MP3",
+      ar: "تنزيل الفيديو بجودة المصدر — أو الصوت فقط MP3",
+      en: "Download the video in source quality — or audio only as MP3",
     },
   },
   {
     id: "audio",
-    icon: "🎧",
+    icon: "MP3",
     kind: "audio",
     formats: ["mp3"],
     qualities: false,
@@ -35,7 +35,7 @@ export const TOOLS = [
   },
   {
     id: "gif",
-    icon: "🎞️",
+    icon: "GIF",
     kind: "gif",
     formats: ["gif"],
     qualities: false,
@@ -48,7 +48,7 @@ export const TOOLS = [
   },
   {
     id: "compress",
-    icon: "🗜️",
+    icon: "ZIP",
     kind: "video",
     post: "compress",
     formats: ["mp4", "webm", "mkv"],
@@ -61,7 +61,7 @@ export const TOOLS = [
   },
   {
     id: "playlist",
-    icon: "📃",
+    icon: "LIST",
     kind: "playlist",
     label: { ar: "قائمة تشغيل", en: "Playlist" },
     hint: {
@@ -71,7 +71,7 @@ export const TOOLS = [
   },
   {
     id: "schedule",
-    icon: "⏰",
+    icon: "TIME",
     kind: "schedule",
     label: { ar: "جدولة", en: "Schedule" },
     hint: {
@@ -103,7 +103,7 @@ export const formatForTool = (toolId, chosen) => {
 /** GIF لا يتجاوز 480p داخلياً (لحجم معقول) */
 export const GIF_MAX_HEIGHT = 480;
 
-/** ⚙️ خيارات GIF — القيم الافتراضية تطابق clampGifArgs في الخادم.
+/**خيارات GIF — القيم الافتراضية تطابق clampGifArgs في الخادم.
  *  speed: معامل تسريع (2 = ضعف السرعة), loop: 0 = تكرار لا نهائي */
 export const GIF_DEFAULT = { start: 0, duration: 4, width: 480, fps: 12, dither: "bayer", bayerScale: 2, loop: 0, speed: 1 };
 

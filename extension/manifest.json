@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vutlo — Smart Downloader",
   "version": "1.0.0",
-  "description": "Download any video from 1000+ sites in up to 8K with no watermark.",
+  "description": "Download from known platforms and yt-dlp supported URLs in source quality.",
   "permissions": ["activeTab", "contextMenus", "storage"],
   "host_permissions": ["https://vutlo.onrender.com/*", "http://localhost:5173/*"],
   "action": {

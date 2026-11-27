@@ -1,4 +1,4 @@
-/* ⭐ نجوم التقييم — CSS كما ورد verbatim (نجوم ذهبية بحركة 3D وظل)
+/*نجوم التقييم — CSS كما ورد verbatim (نجوم ذهبية بحركة 3D وظل)
    ملاحظة: كل هذه القواعد عامة (.rating) وليست داخل @layer components كي لا
    يبتلعها Tailwind's cascade مع أي قواعد utility في التطبيق. */
 .rating {
