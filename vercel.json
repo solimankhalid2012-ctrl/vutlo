@@ -3,15 +3,15 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://vutlo.onrender.com/api/:path*"
+      "destination": "https://vutlo-api.onrender.com/api/:path*"
     },
     {
       "source": "/u/:path*",
-      "destination": "https://vutlo.onrender.com/u/:path*"
+      "destination": "https://vutlo-api.onrender.com/u/:path*"
     },
     {
       "source": "/files/:path*",
-      "destination": "https://vutlo.onrender.com/files/:path*"
+      "destination": "https://vutlo-api.onrender.com/files/:path*"
     },
     {
       "source": "/(.*)",

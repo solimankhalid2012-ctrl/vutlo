@@ -1,17 +1,23 @@
-# ── مستثنيات بناء صورة Docker (حجم وخصوصية) ──
-node_modules
-dist
-.git
+# أسرار وملفات محلية — لا تدخل سياق بناء Docker إطلاقاً
 .env
 .env.*
 !.env.example
+.vercel
+.git
+node_modules
+dist
 downloads
 uploads
-prisma/dev.db
+data
+*.log
+PHASE_2_REPORT
+AUDIT_REPORT
+Reports
 tests
 coverage
-*.log
 .vscode
 .idea
 .gitkeep
 .DS_Store
+*.db
+*.db-journal

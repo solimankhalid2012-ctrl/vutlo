@@ -1,56 +1,49 @@
-# VERCEL_DEPLOYMENT — نشر Vercel (2026-11-27)
+# VERCEL_DEPLOYMENT — نشر Vutlo (2026-11-28)
 
-## ما نُشر
+## الواجهة على Vercel
 
-- **المشروع:** `solimankhalid2012-ctrls-projects/vutlo` (أُنشئ بواسطة Vercel CLI).
-- **النطاق:** `https://vutlo.vercel.app`
-- **النشر المحدد:** `https://vutlo-1m2e0cmel-solimankhalid2012-ctrls-projects.vercel.app`
-- **المعرف:** `dpl_5TZmBRF2mWvs9EWzWaEe6QZkk7kc`
-- **الإعداد:** Vite (Build: `npm run build`، Output: `dist`)، Node تلقائي من Vercel.
-- **ملاحظة CLI:** أول نشر لمشروع جديد يُعيَّن تلقائياً إلى Production حتى دون `--prod`؛ لم يُستخدم `--prod` صراحةً.
+- **المشروع:** `solimankhalid2012-ctrls-projects/vutlo`
+- **النطاق الإنتاجي:** `https://vutlo.vercel.app`
+- **أحدث نشر:** `dpl_8qc4YF61ajjMP5WDYjFZA79gUYgW`
+  `https://vutlo-jnfsodwul-solimankhalid2012-ctrls-projects.vercel.app`
+- **الإعداد:** Vite (`npm run build` → `dist`)، rewrites إلى الخلفية الجديدة على Render.
+- **ملاحظة CLI:** أول نشر للمشروع عُيّن إلى Production تلقائياً؛ النشر الأخير استخدم `--prod --yes` صراحةً.
+- `vercel.json` يُعيد توجيه `/api/:path*` و`/u/:path*` و`/files/:path*` إلى `https://vutlo-api.onrender.com`، ثم SPA fallback إلى `/index.html`.
+- `.vercelignore` يمنع رفع `.env*` و`.vercel` و`node_modules` و`dist` و`downloads` و`prisma/*.db` وreports/tests.
+- ربط GitHub بـVercel ما زال غير مفعّل؛ النشر يتم من working copy عبر CLI.
 
-## تغييرات محلية قبل النشر
+## الخلفية الجديدة على Render
 
-- `vercel.json`: أُضيف rewrite لـ`/u/:path*` (كان مفقوداً، وأصلاحات SEC-13 تخص هذا المسار) و rewrite أخير لـ`/(.*) → /index.html` لدعم SPA routes.
-- `.vercelignore` جديد: يمنع رفع `.env`، `.env.local`، `deploy/.env.production.example`، `.vercel`، `node_modules`، `dist`،Reports، tests.
-- `vercel link` أنشأ `.vercel/project.json` و`.env.local` (ب-token OIDC للـCLI)؛ كلاهما مستبعد من الرفع، ولم تُطبع أي قيمة سر.
+الخدمة القديمة `vutlo.onrender.com` تعمل بحساب آخر غير ظاهر في مساحة Render المتاحة، لذلك تعذّر ضبط أسرارها. بقرار من المشغّل أُنشئت خدمة جديدة:
 
-## التحقق بعد النشر
+- **Web Service:** `vutlo-api` — `srv-dc51dqk9v7es738q28eg`
+  `https://vutlo-api.onrender.com` (Free، Virginia، Docker، `main`، health check `/api/health`، autoDeploy).
+- **Postgres:** `vutlo-db` — `dpg-dc5189mi0phs73c0g80g-a` (Virtual instance، Virginia).
+  **تنتهي في 2026-12-28** ما لم تُرقَّى إلى خطة مدفوعة؛ لا بطاقة دفع في الحساب حالياً.
+- المتغيرات ضُبطت عبر استيراد ملف `.env` خارج المستودع (المفاتيح فقط، بلا قيم في السجلات):
+  `NODE_ENV`, `HOST`, `TRUST_PROXY`, `JWT_SECRET`, `ADMIN_JWT_SECRET`, `ADMIN_PASS_HASH`, `DATABASE_URL`, `CLIENT_URL`, `VITE_SITE_URL`, `VUTLO_ALLOW_PRIVATE_URLS`.
+- تم التحقق من تطابق `DATABASE_URL` المخزَّن مع القيمة المحلية عبر مقارنة تجزيء SHA-256 داخل المتصفح، دون طباعة القيمة.
+- سرّا JWT وُليّدا مجدداً بعد ظهور جزء منهما مصادفةً في إخراج أداة أثناء استيراد `.env`؛ القيم القديمة لم تعد مستخدمة.
+- `render.yaml`: `CLIENT_URL` = `https://vutlo.vercel.app,https://vutlo-api.onrender.com`، و`VITE_SITE_URL` = `https://vutlo.vercel.app`.
+- ملفات الأسرار كلها خارج المستودع: `C:\Users\PC\AppData\Local\Temp\opencode\`.
 
-| الفحص | النتيجة |
-|---|---|
-| `GET /` | 200 HTML |
-| `GET /download` (SPA fallback) | 200 HTML |
-| `GET /assets/index-B83tfJBy.js` | 200 `application/javascript`، 503531 bytes |
-| `GET /favicon.svg` | 200 `image/svg+xml` |
-| `GET /api/health` (rewrite إلى Render) | 200 `{"ok":true,...}` |
-| `GET /u/does-not-exist` (rewrite جديد) | 404 JSON من الخادم الخلفي، لا 404 من Vercel ⇒ الـrewrite يعمل |
-| الوصول العام دون bypass | 200 (لا حاجة لتوكن Vercel) |
+## إصلاح Prisma المطلوب للإنتاج
 
-بعد تعديل `render.yaml` أُعيد التحقق محلياً: `npm run lint` نظيف، `npm test -- --run` = 466/466، `npm run build` ناجح، `npm audit` = 0.
+الصورة كانت تبني `@prisma/client` بمخطط SQLite بينما `DATABASE_URL` على Render PostgreSQL، فسقط الاتصال إلى الذاكرة (`@prisma/client did not initialize yet`). أُصلح ذلك بـ:
 
-## تجهيز Render (قبل الدفع)
+- `prisma/schema.postgres.prisma`: نسخة من المخطط بمزوّد `postgresql` (مخطط التطوير SQLite لم يتغيّر).
+- `Dockerfile`: توليد عميل Prisma بمخطط PostgreSQL في مرحلة البناء، نسخ العميل وCLI إلى صورة التشغيل، وتطبيق `prisma db push --skip-generate` عند الإقلاع قبل تشغيل السيرفر.
+- `.dockerignore` جديد يمنع دخول `.env*` و`.git` و`node_modules` و`dist` و`downloads` وreports/tests إلى سياق البناء.
 
-- `render.yaml`: `CLIENT_URL` أصبح `https://vutlo.vercel.app,https://vutlo.onrender.com` حتى يسمح CORS بنطاق Vercel، و`VITE_SITE_URL` أصبح `https://vutlo.vercel.app`.
-- لا يوجد `RENDER_API_KEY` ولا Render CLI في البيئة، لذلك **لم تُضبط متغيرات Render برمجياً**.
-- وُلّدت سرود محلية في ملف خارج المستودع:
-  `C:\Users\PC\AppData\Local\Temp\opencode\vutlo-render-secrets.txt`
-  (JWT_SECRET، ADMIN_JWT_SECRET، ADMIN_PASSWORD، ADMIN_PASS_HASH، وقيمة نائبة لـDATABASE_URL). القيم لم تُطبع ولم تُكتب في المستودع، وقيّدت صلاحيات الملف.
-- `DATABASE_URL` يحتاج رابط قاعدة بيانات حقيقية من Render Postgres؛ لا يمكن اختراعه محلياً.
-- أُزيل ملف عابر باسم `-w` أنشئ أثناء فحص Vercel.
+## التحقق
 
-## الحاجز الحرج
+- محلياً بعد التغييرات: `npm run lint` نظيف، `npm test -- --run` = 466/466 في 35 ملفاً.
+- `GET /` و`/download` = 200 HTML، `/favicon.svg` = 200، `/u/does-not-exist` = 404 من الخلفية، و`/api/health` عبر Vercel يعيد بيانات الخادم الجديد (إصدار yt-dlp `2026.11.23` بدل القديم `2026.08.19`).
+- قبل دفع Phase 2 كانت الخلفية الجديدة تُشغّل كود `main` القديم فكانت تُظهر `db:"memory"` رغم وجود `DATABASE_URL`؛ بعد الدفع وإعادة النشر يُتوقّع `db:"postgres"`.
 
-الواجهة المنشورة على Vercel تحتوي تعديلات Phase 2 (لأن الرفع من working copy). لكن **الخلفية على Render تشغّل كود GitHub `main` القديم**: تعديلات Phase 2 في working copy لم تُcommit/`push` بعد. لذلك:
+## متبقٍ للمشغّل
 
-- إصلاحات SEC-02 (SSRF proxy)، SEC-01/17 (schedule)، وSEC-13 (/u headers) **غير فعّالة على الخادم الخلفي الحيّ**.
-- `/api/health` على Render يعيد `db:"memory"` ⇒ لا توجد قاعدة دائمة، ومع كود `db.js` الجديد سيرفض الإقلاع حتى يُضبط `DATABASE_URL`.
-- `ADMIN_JWT_SECRET` و`DATABASE_URL` لم يُضبطا في Render بعد.
-
-**لا ترفع الكود إلى main قبل ضبط أسرار Render**، وإلا سيمنع الفشل الآمن الجديد إقلاع الخدمة.
-
-## ملاحظات إضافية
-
-- canonical وJSON-LD و`sitemap.xml` و`robots.txt` ما زالت تشير إلى `https://vutlo.onrender.com`؛ لم تُغيَّر لأن قرار النطاق المعياري يحتاج تأكيداً.
-- ربط GitHub بالمشروع فشل من CLI (صلاحية المستودع)؛ النشر الحالي من local working copy.
-- لم يُوقف الخادم المحلي على 4010.
+- ترقية `vutlo-db` إلى خطة مدفوعة قبل 2026-12-28 وإلا ستحذف Render قاعدة البيانات.
+- الخلفية القديمة `vutlo.onrender.com` ما زالت تعمل بكودها القديم؛ ملحق Chrome وcanonical/sitemap/robots ما زالت تشير إليها. لم تُغيَّر روابطها لأن قرار النطاق المعياري/الإصدار خارج نطاق هذا النشر.
+- هوية المشغّل القانونية وبيانات الإفصاح تحتاج إدخال مالكها ومراجعة مختص؛ لا ادعاء امتثال قانوني كامل ولا أمان مطلق.
+- LDAP/SSH غير متاحين على الخطة المجانية؛ مراقبة الأخطاء عبر سجلات Render فقط.

@@ -36,7 +36,7 @@ services:
         sync: false
       # اختياري — رابط الموقع الكامل بعد الإنشاء (للواجهة/CORS الصريحة)
       - key: CLIENT_URL
-        value: https://vutlo.vercel.app,https://vutlo.onrender.com
+        value: https://vutlo.vercel.app,https://vutlo-api.onrender.com
       - key: VITE_SITE_URL
         value: https://vutlo.vercel.app
       # اتركها فارغة دائماً (منع SSRF). الـ"1" مخرج للأنظمة التي تريد
