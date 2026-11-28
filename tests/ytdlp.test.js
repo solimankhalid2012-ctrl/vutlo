@@ -90,6 +90,14 @@ describe("explainFailure", () => {
     expect(explainFailure("", 1).length).toBeGreaterThan(0);
     expect(explainFailure(null, 2)).toContain("2");
   });
+
+  it("لا يسرّب مسارات الخادم أو الروابط الداخلية في رسالة الخطأ", () => {
+    const msg = explainFailure("ERROR: unable to open /srv/secret/keys/token.txt from http://127.0.0.1:9/x", 1);
+    expect(msg).not.toContain("/srv/secret");
+    expect(msg).not.toContain("127.0.0.1");
+    expect(msg).toContain("[مسار]");
+    expect(msg).toContain("[رابط]");
+  });
 });
 
 describe("buildYtdlpArgs", () => {

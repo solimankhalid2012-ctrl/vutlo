@@ -388,6 +388,7 @@ app.post("/api/client-error", clientErrorLimiter, (req, res) => {
     `[client-error] ${kind}: ${clean(b.message, 500)}\n` +
     `  url: ${clean(b.url, 300)}\n` +
     `  stack: ${clean(b.stack, 2000)}` +
+    (b.build ? `\n  build: ${clean(b.build, 40)}` : "") +
     (b.data ? `\n  data: ${clean(b.data, 500)}` : "")
   );
   res.status(204).end();
@@ -487,10 +488,14 @@ app.post("/api/bot/whatsapp", (req, res) => {
 
 // ملفات التحميل (تُستبدل بـ R2/S3 في الإنتاج)
 app.use("/files", express.static(path.join(__dirname, "../downloads"), {
-  maxAge: "1h",
   index: false,
   dotfiles: "deny",
-  setHeaders: (res) => res.setHeader("X-Content-Type-Options", "nosniff"),
+  // روابط التحميل مؤقتة ولا ينبغي تخزينها في ذاكرة التخزين الوسيطة/المتصفح.
+  setHeaders: (res, filePath) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.setHeader("Content-Disposition", `attachment; filename="${path.basename(filePath).replace(/[^\x20-\x7e]/g, "_").slice(0, 80) || "download"}"`);
+  },
 }));
 
 // ──الواجهة المبنية (dist) ──

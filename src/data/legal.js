@@ -31,7 +31,7 @@ const ar = {
         h: "2. البيانات التي نعالجها",
         items: [
           "معرّف التبويب: قيمة عشوائية (vv-guest) تُخزَّن في sessionStorage وتُمسح بإغلاق التبويب. الغرض الوحيد منع زائر من رؤية أو إلغاء مهمة بدأها زائر آخر.",
-          "مهام التحميل والجدولة: الرابط والخيارات ووقت الإنشاء تُحفظ في ذاكرة الخادم مؤقتاً، وترتبط بمعرّف التبويب لا بحساب. تُحذف تلقائياً بعد انتهاء مدد الاستبقاء.",
+          "مهام التحميل والجدولة: الرابط والخيارات ووقت الإنشاء تُحفظ في قاعدة بيانات الخدمة لمدة محدودة (أقصاها 30 يوماً للجدولات)، وترتبط بمعرّف التبويب لا بحساب. تُحذف تلقائياً بعد انتهاء مدد الاستبقاء.",
           "التقييم: معرّف عشوائي للمتصفح (vv-rater) وعدد النجوم. لا نربطه بالبريد أو الاسم، ويمكن سحبه من صفحة «بياناتي».",
           "رسائل التواصل: الاسم والبريد والنص الذي ترسله، تُحفظ في ذاكرة الخادم فقط (لا قاعدة بيانات) وتختفي عند إعادة التشغيل.",
           "الملفات المرفوعة: البايتات نفسها وبيانات وصفية (الاسم الأصلي، الحجم، النوع، معرّف التبويب، وقت الرفع، نتيجة الفحص). تُحفظ في downloads/uploads لمدة محددة.",
@@ -193,7 +193,7 @@ const en = {
         h: "2. Data we process",
         items: [
           "Tab ID: a random value (vv-guest) stored in sessionStorage and erased when the tab closes. Its only purpose is to stop one visitor from viewing or cancelling another visitor's job.",
-          "Download and scheduled jobs: URL, options and timestamps are kept temporarily in server memory and tied to the tab ID, not to an account. They are deleted automatically after the retention windows below.",
+          "Download and scheduled jobs: URL, options and timestamps are kept in the service database for a limited period (at most 30 days for schedules), tied to the tab ID, not to an account. They are deleted automatically after the retention windows below.",
           "Rating: a random browser identifier (vv-rater) and star count. It is not linked to email or name and can be withdrawn on the My data page.",
           "Contact messages: name, email and text you send, kept in server memory only (not the database) and lost on restart.",
           "Uploaded files: the bytes plus metadata (original name, size, type, tab ID, time, scan result) in downloads/uploads for a limited period.",

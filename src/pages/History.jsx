@@ -16,8 +16,10 @@ const readLocal = () => {
  */
 export default function History() {
   const { t, lang } = useLang();
+  const ar = lang === "ar";
   const [items, setItems] = useState([]);
   const [qr, setQr] = useState(null); // العنصر المعروض في نافذة QR
+  const [qrAllowed, setQrAllowed] = useState(false); // موافقة صريحة على إرسال الرابط لخدمة خارجية
   const [toast, setToast] = useState("");
 
   const load = useCallback(() => {
@@ -108,7 +110,7 @@ export default function History() {
                   <button onClick={() => shareLink(x.url)} className="btn-ghost !px-3 !py-1.5 text-xs">
                    {t("history.share")}
                   </button>
-                  <button onClick={() => setQr(x)} className="btn-ghost !px-3 !py-1.5 text-xs">
+                  <button onClick={() => { setQrAllowed(false); setQr(x); }} className="btn-ghost !px-3 !py-1.5 text-xs">
                    {t("history.qr")}
                   </button>
                   <button onClick={() => removeOne(x.url)} className="btn-ghost !px-3 !py-1.5 text-xs !border-red-500/40 !text-red-300">
@@ -122,11 +124,23 @@ export default function History() {
       </main>
 
       {/* نافذة QR لكل فيديو */}
-      <Modal open={!!qr} onClose={() => setQr(null)}>
+      <Modal open={!!qr} onClose={() => { setQr(null); setQrAllowed(false); }}>
         <div className="text-center">
           <h3 className="font-black">QR Code</h3>
           <p className="mt-1 truncate text-xs text-white/50" dir="ltr">{qr?.url}</p>
-          {qr && (
+          {qr && !qrAllowed && (
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs text-white/60">
+              <p>
+                {ar
+                  ? "توليد QR يحتاج إرسال رابط الفيديو كاملاً إلى خدمة خارجية. لن يُرسل شيء قبل أن تضغط الزر أدناه."
+                  : "Generating QR sends the full video URL to an external service. Nothing is sent until you press the button below."}
+              </p>
+              <button onClick={() => setQrAllowed(true)} className="btn-primary mt-3 w-full !py-2 text-xs">
+                {ar ? "توليد QR عبر خدمة خارجية" : "Generate via external service"}
+              </button>
+            </div>
+          )}
+          {qr && qrAllowed && (
             <img
               /* تنبيه: هذه الخدمة تستقبل رابط الفيديو كاملاً في طلبها.
                  referrerPolicy="no-referrer" يقلّل كشف بيانات إضافية،

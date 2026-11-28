@@ -138,8 +138,15 @@ export default function PlaylistDownloader() {
                     <span className="w-8 shrink-0 text-xs text-white/40">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-sm">{v.title}</span>
                     {st ? (
-                      <span className={`shrink-0 text-xs font-bold ${st.status === "done" ? "text-emerald" : st.status === "error" ? "text-red-400" : "text-mint"}`}>
-                        {st.status === "done" ? "" : st.status === "error" ? "" : `${Math.round(st.progress || 0)}%`}
+                      <span
+                        aria-live="polite"
+                        className={`shrink-0 text-xs font-bold ${st.status === "done" ? "text-emerald" : st.status === "error" ? "text-red-400" : "text-mint"}`}
+                      >
+                        {st.status === "done"
+                          ? (t("preview.done") || "تم")
+                          : st.status === "error"
+                            ? (t("history.failed") || "فشل")
+                            : `${Math.round(st.progress || 0)}%`}
                       </span>
                     ) : (
                       <span className="shrink-0 text-xs text-white/30">·</span>

@@ -115,6 +115,11 @@ uploadApiRoutes.get("/upload/:id", (req, res) => {
 uploadApiRoutes.post("/gif-local", gifLimiter, express.json({ limit: "64kb" }), async (req, res) => {
   const rec = getUpload(String(req.body?.id || ""));
   if (!rec) return res.status(404).json({ error: "الملف غير موجود — ارفعه أولاً" });
+  // ملكية الملف: لا يُحوّل ملف رفعه ضيف آخر (IDOR).
+  const owner = guestId(req);
+  if (rec.userId && rec.userId !== owner) {
+    return res.status(403).json({ error: "هذا الملف يخص جلسة أخرى" });
+  }
   if (!VIDEO_EXTS.has(rec.ext) && !VIDEO_MIME.test(rec.mime || "")) {
     return res.status(415).json({ error: "هذا ليس ملف فيديو — GIF يحتاج فيديو" });
   }
@@ -124,7 +129,7 @@ uploadApiRoutes.post("/gif-local", gifLimiter, express.json({ limit: "64kb" }), 
   try {
     await gifFromPath(rec.full, tmp, opts);
     const bytes = fs.readFileSync(tmp);
-    const out = saveGif({ name: gifName(rec.name), bytes, sourceId: rec.id });
+    const out = saveGif({ name: gifName(rec.name), bytes, sourceId: rec.id, userId: owner });
     res.json({ ...out, gif: opts, sourceId: rec.id });
   } catch (e) {
     console.error("[gif-local]", e.message);

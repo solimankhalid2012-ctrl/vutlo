@@ -33,7 +33,10 @@ const COOKIES = (() => {
   if (raw) {
     try {
       const f = path.join(os.tmpdir(), `vutlo-cookies-${process.pid}.txt`);
-      fs.writeFileSync(f, Buffer.from(raw, "base64").toString("utf8"), "utf8");
+      // كوكيز حساسة: لا يقرأها إلا مالك العملية، وتُمسح عند خروجها.
+      fs.writeFileSync(f, Buffer.from(raw, "base64").toString("utf8"), { encoding: "utf8", mode: 0o600 });
+      try { fs.chmodSync(f, 0o600); } catch { /* أنظمة لا تدعم chmod */ }
+      process.once("exit", () => { try { fs.unlinkSync(f); } catch { /* الملف مُحذوف أصلاً */ } });
       return f;
     } catch {
       console.error("[yt-dlp] تعذّر فك YTDLP_COOKIES_B64 — تابع بلا كوكيز");
@@ -246,17 +249,29 @@ export function explainFailure(raw, code) {
 function lastMeaningfulLine(text) {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const err = lines.filter((l) => /^error|^ERROR|^\[error/i.test(l)).pop();
-  return (err || lines.pop() || "سبب غير معروف").slice(0, 220);
+  // stderr قد يحوي مسارات الخادم أو روابط داخلية: نُطهّره قبل عرضه للمستخدم.
+  return (err || lines.pop() || "سبب غير معروف")
+    .replace(/https?:\/\/\S+/gi, "[رابط]")
+    .replace(/(?:[A-Za-z]:\\|\/)[^\s'"]+/g, "[مسار]")
+    .slice(0, 160);
 }
 
 /** هل الأداة متاحة ونشطة؟ (لعرض حالة واضحة بدل الأخطاء الغامضة) */
-export async function ytdlpStatus() {
+let statusCache = { at: 0, value: null };
+const STATUS_TTL = 5 * 60_000;
+export async function ytdlpStatus(force = false) {
+  // فحص الصحة يتكرر كل ثوانٍ؛ لا داعي لتشغيل yt-dlp في كل مرة.
+  if (!force && statusCache.value && Date.now() - statusCache.at < STATUS_TTL) return statusCache.value;
+  let value;
   try {
     const { stdout } = await exec(YTDLP, ["--version"], { timeout: 8000 });
-    return { ok: true, version: String(stdout).trim(), bin: YTDLP };
+    // لا نكشف مسار التنفيذ الداخلي؛ الإصدار وحده كافٍ للتشخيص.
+    value = { ok: true, version: String(stdout).trim() };
   } catch (e) {
-    return { ok: false, version: null, bin: YTDLP, reason: e.code === "ENOENT" ? "غير مثبّت/غير موجود في PATH" : e.message };
+    value = { ok: false, version: null, reason: e.code === "ENOENT" ? "غير مثبّت/غير موجود في PATH" : "تعذّر التحقق من الإصدار" };
   }
+  statusCache = { at: Date.now(), value };
+  return value;
 }
 
 /**
@@ -460,6 +475,7 @@ export async function queueDownload(url, opts = {}) {
  */
 let activeCount = 0;
 const waiting = [];
+const MAX_WAITING = Number(process.env.YTDLP_MAX_WAITING || 100);
 
 function pumpQueue() {
   while (activeCount < MAX_CONCURRENT && waiting.length) {
@@ -487,6 +503,13 @@ function releaseSlot(jobId) {
 
 /** الطابور ينتظر: نُبقي المهمة فيه حتى تحرّر خانة */
 function enqueue(job, args) {
+  // سقف الطابور: بلا حدّ يستطيع زائر واحد ملء الذاكرة بمئات المهام المعلّقة.
+  if (waiting.length >= MAX_WAITING) {
+    job.status = "error";
+    job.stage = "error";
+    job.error = "الطابور ممتلئ — جرّب بعد قليل";
+    return;
+  }
   job.status = "queued";
   job.stage = "waiting";
   waiting.push({ job, args });
@@ -785,11 +808,14 @@ export function listJobs() {
 /** منع تسريب الذاكرة: حذف المهام المنتهية القديمة */
 function pruneJobs() {
   const now = Date.now();
+  // لا نحذف مهمة ما زالت في الطابور وإلا يبقى مرجعها بلا سجل حالة.
+  const queued = new Set(waiting.map((w) => w.job.jobId));
   for (const [id, j] of jobs) {
-    if (!j.child && now - j.createdAt > JOB_TTL) jobs.delete(id);
+    if (!queued.has(id) && !j.child && now - j.createdAt > JOB_TTL) jobs.delete(id);
   }
   if (jobs.size > MAX_JOBS) {
     [...jobs.entries()]
+      .filter(([id]) => !queued.has(id))
       .sort((a, b) => a[1].createdAt - b[1].createdAt)
       .slice(0, jobs.size - MAX_JOBS)
       .forEach(([id]) => jobs.delete(id));

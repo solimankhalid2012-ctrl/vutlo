@@ -10,7 +10,20 @@ export default defineConfig({
       "/files": { target: "http://localhost:4001", changeOrigin: true },
     },
   },
-  build: { target: "esnext", chunkSizeWarningLimit: 1200 },
+  build: {
+    target: "esnext",
+    chunkSizeWarningLimit: 1200,
+    // فصل مكتبات الواجهة الثابتة لتُخزَّن منفصلة وتتحمّل بالتوازي.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (/framer-motion/.test(id)) return "motion";
+          if (/node_modules\/(react|react-dom|scheduler|react-router)/.test(id)) return "react";
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     include: ["tests/**/*.test.{js,jsx}"],

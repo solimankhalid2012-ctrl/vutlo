@@ -48,7 +48,7 @@ export const fetchVideoInfo = (url) => req("/api/info", { method: "POST", body: 
  * مصدر واحد للحقيقة: المتجر المشترك (vv-adv) ثم حقول extra الصريحة من النموذج.
  * الحقول undefined تُستبعد حتى لا تمسح قيمة محفوظة. */
 export const startDownload = (url, { quality, format, extra, gif } = {}) => {
-  const stored = getAdvOptions();
+  const { password, ...stored } = getAdvOptions();
   const explicit = Object.fromEntries(
     Object.entries(extra || {}).filter(([, v]) => v !== undefined),
   );
@@ -56,7 +56,10 @@ export const startDownload = (url, { quality, format, extra, gif } = {}) => {
     method: "POST",
     //gif: خيارات صورة GIF — تُرسل فقط مع format=gif (الخادم يقرؤها عندها)
     body: JSON.stringify({
-      url, quality, format, ...stored, ...explicit,
+      url, quality, format, ...stored,
+      // كلمة السر تُرسل فقط عند الحاجة، ولا تُخزَّن في المتصفح.
+      ...(password ? { password } : {}),
+      ...explicit,
       ...(format === "gif" && gif ? { gif } : {}),
     }),
   });

@@ -75,7 +75,7 @@ export default function LanguageMenu({ variant = "solid", alignEnd = false }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        aria-label={`Language: ${current.label}`}
+        aria-label={`${current.code.toUpperCase()} — Language: ${current.label}`}
         className={`lang-menu-btn ${variant === "ghost" ? "lang-menu-ghost" : ""}`}
         data-testid="lang-menu-btn"
       >

@@ -13,7 +13,8 @@ const KEY = "vv-adv";
 
 function readStore() {
   try {
-    return { ...ADV_DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+    // كلمة سر الفيديو حسّاسة: لا تُقرأ من التخزين الدائم أبداً.
+    return { ...ADV_DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}"), password: "" };
   } catch {
     return { ...ADV_DEFAULTS };
   }
@@ -31,7 +32,12 @@ function emit() {
 
 function commit(next) {
   store = next;
-  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {}
+  // نُبقي كلمة السر في الذاكرة فقط لهذه الجلسة؛ بقية الخيارات تُحفظ كما كانت.
+  try {
+    const persisted = { ...store };
+    delete persisted.password;
+    localStorage.setItem(KEY, JSON.stringify(persisted));
+  } catch {}
   emit();
   if (savedTimer) clearTimeout(savedTimer);
   savedTimer = setTimeout(() => {

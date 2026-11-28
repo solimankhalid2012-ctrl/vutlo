@@ -91,10 +91,11 @@ describe("الرفع البرمجي", () => {
 
   it("GIF مشتق يأخذ رابطاً خاصاً به ويُسجَّل مصدره", () => {
     const src = store.saveUpload({ name: "clip.mp4", bytes: PNG });
-    const gif = store.saveGif({ name: "clip.gif", bytes: GIF, sourceId: src.id });
+    const gif = store.saveGif({ name: "clip.gif", bytes: GIF, sourceId: src.id, userId: "guest-who-owns-it" });
     expect(gif.url).not.toBe(src.url);
     expect(gif.mime).toBe("image/gif");
     expect(store.getUpload(gif.id).sourceId).toBe(src.id);
+    expect(store.getUpload(gif.id).userId).toBe("guest-who-owns-it");
   });
 
   it("الملف الفارغ يُرفض برسالة عربية", () => {

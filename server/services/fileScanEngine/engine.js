@@ -293,10 +293,11 @@ async function runScan({ name, size, head }) {
 }
 
 function engineStatus() {
+  // لا نكشف مسارات التنفيذ الداخلية في حالة النظام العامة.
   return {
     engine: CFG.disabled ? "off" : "python+cpp",
-    python: pythonCached ? { cmd: pythonCached.cmd, extra: pythonCached.extra } : null,
-    cppBinary: cppCached || null,
+    python: pythonCached ? { ready: true, extra: pythonCached.extra } : null,
+    cppBinary: cppCached ? path.basename(cppCached) : null,
     activeWorkers,
     waiting: waiting.length,
   };

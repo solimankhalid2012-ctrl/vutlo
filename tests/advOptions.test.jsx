@@ -74,6 +74,13 @@ describe("متجر الخيارات المتقدمة", () => {
     expect(stored.subs).toBe(true);
   });
 
+  it("كلمة سر الفيديو تبقى في الذاكرة ولا تُكتب في localStorage", async () => {
+    await act(async () => setAdvOptions({ password: "memory-only-secret" }));
+    expect(getAdvOptions().password).toBe("memory-only-secret");
+    expect(localStorage.getItem("vv-adv")).not.toContain("memory-only-secret");
+    expect(JSON.parse(localStorage.getItem("vv-adv"))).not.toHaveProperty("password");
+  });
+
   it("إخفاء نسخة لا يفسد حالة النسخ المتبقية", async () => {
     const solo = createRoot(container.appendChild(document.createElement("div")));
     await act(async () => {

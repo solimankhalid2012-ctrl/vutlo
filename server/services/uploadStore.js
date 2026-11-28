@@ -172,8 +172,8 @@ function asciiName(name) {
 }
 
 /** رابط GIF مشتق من ملف مرفوع: يُخزَّن بنفس الآلية فيأخذ رابطاً دائماً */
-export function saveGif({ name, bytes, sourceId = null } = {}) {
-  const out = saveUpload({ name, bytes, contentType: "image/gif" });
+export function saveGif({ name, bytes, sourceId = null, userId = null } = {}) {
+  const out = saveUpload({ name, bytes, contentType: "image/gif", userId });
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath(out.id), "utf8"));
     meta.sourceId = sourceId;
