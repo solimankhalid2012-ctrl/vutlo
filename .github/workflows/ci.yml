@@ -22,7 +22,8 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run lint
-      # خيوط عمل محدودة: forks علق على رانرات Linux، وvmThreads الافتراضي أُلغي هناك.
-      - run: npm test -- --run --pool=threads --maxWorkers=2
+      # تشغيل الملفات بالتسلسل: أي تعدد عاملين (vmThreads/forks/threads)
+      # أُلغي أو علّق على رانرات GitHub المجانية لهذا المشروع.
+      - run: npm test -- --run --no-file-parallelism
         timeout-minutes: 10
       - run: npm run build

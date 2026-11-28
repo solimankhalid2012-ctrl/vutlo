@@ -46,7 +46,7 @@
 - الجداول أُنشئت تلقائياً عبر `prisma db push` عند إقلاع الحاوية.
 - بقرار المشغّل، canonical وJSON-LD في `index.html` و`Sitemap` في `robots.txt` وكل `<loc>` في `sitemap.xml` تشير الآن إلى `https://vutlo.vercel.app`؛ كذلك روابط ملحق Chrome الافتراضية و`.github/workflows/keepalive.yml` (بات يوقظ `vutlo-api`). ضُبط `VITE_SITE_URL=https://vutlo.vercel.app` في بيئة Production على Vercel.
 - تغيير JSON-LD غيّر بصمته، فحدَّثنا `SCRIPT_DIGESTS.jsonld` في `server/config/csp.js`؛ تحقّقنا أن ترويسة CSP الصادرة من Render تحمل البصمة الجديدة، و476/476 اختبار ما زالت ناجحة.
-- أُضيف `.github/workflows/ci.yml` مع `npm ci` و`npm audit --audit-level=high` وlint وtests (خيطا عمل لتفادي إلغاء/تجميد الرانر) وbuild، و`.github/dependabot.yml` لتحديثات npm وActions أسبوعياً.
+- أُضيف `.github/workflows/ci.yml` مع `npm ci` و`npm audit --audit-level=high` وlint وtests (ملفات متسلسلة لتفادي إلغاء/تجميد الرانر) وbuild، و`.github/dependabot.yml` لتحديثات npm وActions أسبوعياً.
 - توحيد الاسم التجاري إلى `Vutlo` في الترويسة والفوتر ولوحة الأدمن وملحق Chrome، مع اختبار يمنع رجوع `VideoVault`.
 - تصلب إضافي: كلمة سر الفيديو في الذاكرة فقط، موافقة صريحة قبل إرسال رابط الفيديو لخدمة QR خارجية، منع تحويل ملف ضيف آخر، ترويسات `no-store`/`attachment` لملفات التحميل، تنظيف مسارات الخادم من رسائل الخطأ وحالة النظام، سقف لطابور الانتظار ومنع حذف مهام مدفوعة من السجل، وتخزين مؤقت لإصدار yt-dlp في فحص الصحة.
 - فُصلت مكتبات React وframer-motion إلى مقاطع مستقلة في بناء Vite (الحزمة الرئيسية ~193 kB بدل ~504 kB قبل الضغط).
