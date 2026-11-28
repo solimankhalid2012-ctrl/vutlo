@@ -17,7 +17,7 @@
     "title1": "Video from YouTube & TikTok",
     "titleGreen": "in source quality (up to 8K)",
     "title2": "in the source's quality",
-    "subtitle": "Paste a link from YouTube, TikTok, Instagram or other known platforms - detection in under 500ms, in the quality the source provides, with no account.",
+    "subtitle": "Paste a link from YouTube, TikTok, Instagram or other known platforms - instant detection, in the quality the source provides, with no account.",
     "placeholder": "Paste your video link here… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analyze link",
     "analyzing": "Analyzing…",
@@ -67,7 +67,7 @@
     "s1t": "Paste the link",
     "s1d": "Copy any video link and paste it above.",
     "s2t": "Pick quality & format",
-    "s2d": "From 144p to 8K — MP4, MP3, WEBM or GIF.",
+    "s2d": "From 144p to 8K (when the source provides it) — MP4, MP3, WEBM or GIF.",
     "s3t": "Download & enjoy",
     "s3d": "16-thread parallel downloads with auto-resume."
   },

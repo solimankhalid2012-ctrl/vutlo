@@ -7,12 +7,13 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
+env:
+  CI: "true"
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      CI: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,16 +23,60 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run lint
-      # رانر GitHub يقتل خطوة Vitest إذا أنشأت عدة عاملين في عملية واحدة،
-      # حتى مع --no-file-parallelism. تشغيل كل ملف في عملية منفصلة يتجاوز
-      # ذلك دون إلغاء أي اختبار أو تعطيل العزل بين الملفات.
-      - name: Tests — ملف لكل عملية
-        run: |
-          failed=0
-          for f in tests/*.test.js tests/*.test.jsx; do
-            echo "=== $f"
-            npx vitest run --run "$f" || failed=1
-          done
-          exit "$failed"
-        timeout-minutes: 12
       - run: npm run build
+
+  # رانر GitHub يقتل Vitest إذا أنشأ عدة عاملين في عملية واحدة. كل ملف
+  # اختبار يعمل في وظيفته الخاصة ⇒ عملية واحدة، عزل كامل، ولا إلغاء.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        file:
+          - tests/advOptions.test.jsx
+          - tests/app.smoke.ar.test.jsx
+          - tests/app.smoke.test.jsx
+          - tests/auditFixes.test.jsx
+          - tests/brandConsistency.test.js
+          - tests/buildStamp.test.js
+          - tests/claimsConsistency.test.js
+          - tests/consentWithdrawal.test.js
+          - tests/csp.test.js
+          - tests/dbFailClosed.test.js
+          - tests/deploySecrets.test.js
+          - tests/desktopSave.test.js
+          - tests/errorReporter.test.js
+          - tests/fileScan.test.js
+          - tests/gifOptions.test.jsx
+          - tests/hardening.test.js
+          - tests/jsonSafety.test.js
+          - tests/lab.test.jsx
+          - tests/locales.test.js
+          - tests/privacy-rights.test.js
+          - tests/rating.test.js
+          - tests/ratingStars.test.jsx
+          - tests/ratingWidget.test.jsx
+          - tests/retention.test.js
+          - tests/round2.test.js
+          - tests/schedulerCancel.test.js
+          - tests/schedulerRestore.test.js
+          - tests/scheduleSecurity.test.js
+          - tests/security.test.js
+          - tests/selectionClick.test.jsx
+          - tests/ssrf.test.js
+          - tests/ssrfProxy.test.js
+          - tests/theme.test.js
+          - tests/themeProvider.test.jsx
+          - tests/tools.test.js
+          - tests/trustProxy.test.js
+          - tests/uploadStore.test.js
+          - tests/ytdlp.test.js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --run "${{ matrix.file }}"

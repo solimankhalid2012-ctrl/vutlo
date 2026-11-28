@@ -29,8 +29,8 @@ export const TOOLS = [
     qualities: false,
     label: { ar: "صوت MP3", en: "MP3 Audio" },
     hint: {
-      ar: "صوت فقط بجودة 320kbps — بلا فيديو، أسرع 10×",
-      en: "Audio only at 320kbps — no video, ~10× faster",
+      ar: "صوت فقط بجودة 320kbps — بلا فيديو، أسرع",
+      en: "Audio only at 320kbps — no video, faster",
     },
   },
   {

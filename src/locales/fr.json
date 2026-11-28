@@ -67,7 +67,7 @@
     "s1t": "Collez le lien",
     "s1d": "Copiez le lien depuis n'importe quelle plateforme et collez-le ci-dessus.",
     "s2t": "Choisissez qualité et format",
-    "s2d": "De 144p à 8K — MP4, MP3, WEBM ou GIF.",
+    "s2d": "De 144p à 8K (quand la source le propose) — MP4, MP3, WEBM ou GIF.",
     "s3t": "Téléchargez",
     "s3d": "16 threads parallèles avec reprise automatique."
   },

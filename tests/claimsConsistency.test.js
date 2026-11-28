@@ -18,6 +18,14 @@ describe("اتساق الادعاءات في الواجهة", () => {
     }
   });
 
+  it("لا وعود رقمية غير مقيسة (زمن كشف أو مضاعفة سرعة)", () => {
+    const ar = readFileSync(path.join(localesDir, "ar.json"), "utf8");
+    const en = readFileSync(path.join(localesDir, "en.json"), "utf8");
+    expect(ar + en).not.toMatch(/500\s*ms/i);
+    const tools = readFileSync("src/utils/tools.js", "utf8");
+    expect(tools).not.toMatch(/10\s*[×x]\s*faster|أسرع\s*10/i);
+  });
+
   it("قائمة الميزات الحية لا تعد بمزامنة سحابية أو تسجيل دخول", () => {
     const src = readFileSync("src/data/features.js", "utf8");
     expect(src).not.toContain("وسحابياً إذا سجّلت الدخول");
