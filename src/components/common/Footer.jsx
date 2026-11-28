@@ -41,7 +41,7 @@ export default function Footer() {
 
   const columns = [
     {
-      title: <span className="flex items-center gap-2"><Logo size={28} /> <span className="text-lg font-black">Video<span className="text-emerald">Vault</span> Pro</span></span>,
+      title: <span className="flex items-center gap-2"><Logo size={28} /> <span className="text-lg font-black">Vutlo</span></span>,
       items: (
         <p className="mt-3 text-sm text-white/50 leading-relaxed max-w-xs">
           {t("footer.tagline")}

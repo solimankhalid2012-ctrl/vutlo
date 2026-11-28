@@ -4,10 +4,11 @@
 
 - **المشروع:** `solimankhalid2012-ctrls-projects/vutlo`
 - **النطاق الإنتاجي:** `https://vutlo.vercel.app`
-- **أحدث نشر:** `dpl_E5CNUzYQkgPUqzvM3ZU34xE3npQM`
-  `https://vutlo-4t5ae12go-solimankhalid2012-ctrls-projects.vercel.app`
+- **أحدث نشر:** `dpl_CMcjrRTyKPh8fF4yJ1MEWjGeqP4m`
+  `https://vutlo-2l3z01b8j-solimankhalid2012-ctrls-projects.vercel.app`
+  (مُعيَّن كـProduction ويخدم `https://vutlo.vercel.app`).
 - **الإعداد:** Vite (`npm run build` → `dist`)، rewrites إلى الخلفية الجديدة على Render.
-- **ملاحظة CLI:** أول نشر للمشروع عُيّن إلى Production تلقائياً؛ النشر الأخير استخدم `--prod --yes` صراحةً.
+- **ملاحظة CLI:** `--prod --yes` يعيّن النشر إلى Production فعلاً؛ اختلاف تجزئة ملفات `dist/` محلياً عن تجزئة Vercel راجع لبيئة البناء، وليس لقدم الكود. تحقّقنا أن الحزمة المخدومة تحمل تعديلات 404 ولوحة المفاتيح ورسائل الجدولة.
 - `vercel.json` يُعيد توجيه `/api/:path*` و`/u/:path*` و`/files/:path*` إلى `https://vutlo-api.onrender.com`، ثم SPA fallback إلى `/index.html`.
 - `.vercelignore` يمنع رفع `.env*` و`.vercel` و`node_modules` و`dist` و`downloads` و`prisma/*.db` وreports/tests.
 - ربط GitHub بـVercel ما زال غير مفعّل؛ النشر يتم من working copy عبر CLI.
@@ -38,13 +39,15 @@
 
 ## التحقق
 
-- محلياً بعد التغييرات: `npm run lint` نظيف، `npm test -- --run` = 466/466 في 35 ملفاً.
+- محلياً بعد التغييرات: `npm run lint` نظيف، `npm test -- --run` = 470/470 في 37 ملفاً.
 - `GET /` و`/download` = 200 HTML، `/favicon.svg` = 200، `/u/does-not-exist` = 404 من الخلفية.
-- سلسلة الدفعات: `343c157` (Phase 2) ← `4915a9d` (الخدمة الجديدة وrewrites) ← `05009fc` (تشخيص Prisma المُطهَّر) ← `b12aeed` (تصحيح محرك OpenSSL) ← `806f66c` (توثيق الحالة) ← `523040f` (النطاق المعياري وبصمة CSP).
+- سلسلة الدفعات: `343c157` (Phase 2) ← `4915a9d` (الخدمة الجديدة وrewrites) ← `05009fc` (تشخيص Prisma المُطهَّر) ← `b12aeed` (تصحيح محرك OpenSSL) ← `806f66c` (توثيق الحالة) ← `523040f` (النطاق المعياري وبصمة CSP) ← `54a9271` (توثيق النشر) ← `fc604b2` (404/وصولية/حالات الجدولة/CI) ← `5c65aad` (تحديد عُمل Vitest في CI) ← الدفعة الختامية لتوحيد الاسم التجاري.
 - **الحالة النهائية بعد نشر `b12aeed`:** `/api/health` على كلٍّ من `https://vutlo.vercel.app` و`https://vutlo-api.onrender.com` يعيد `db:"postgres"` مع yt-dlp `2026.11.23`؛ لا وضع ذاكرة في الإنتاج.
 - الجداول أُنشئت تلقائياً عبر `prisma db push` عند إقلاع الحاوية.
 - بقرار المشغّل، canonical وJSON-LD في `index.html` و`Sitemap` في `robots.txt` وكل `<loc>` في `sitemap.xml` تشير الآن إلى `https://vutlo.vercel.app`؛ كذلك روابط ملحق Chrome الافتراضية و`.github/workflows/keepalive.yml` (بات يوقظ `vutlo-api`). ضُبط `VITE_SITE_URL=https://vutlo.vercel.app` في بيئة Production على Vercel.
-- تغيير JSON-LD غيّر بصمته، فحدَّثنا `SCRIPT_DIGESTS.jsonld` في `server/config/csp.js`؛ تحقّقنا أن ترويسة CSP الصادرة من Render تحمل البصمة الجديدة، و466/466 اختبار ما زالت ناجحة.
+- تغيير JSON-LD غيّر بصمته، فحدَّثنا `SCRIPT_DIGESTS.jsonld` في `server/config/csp.js`؛ تحقّقنا أن ترويسة CSP الصادرة من Render تحمل البصمة الجديدة، و470/470 اختبار ما زالت ناجحة.
+- أُضيف `.github/workflows/ci.yml` مع `npm ci` وlint وtests (عاملان لتفادي إلغاء الرانر) وbuild، و`.github/dependabot.yml` لتحديثات npm وActions أسبوعياً.
+- توحيد الاسم التجاري إلى `Vutlo` في الترويسة والفوتر ولوحة الأدمن وملحق Chrome، مع اختبار يمنع رجوع `VideoVault`.
 
 ## متبقٍ للمشغّل
 

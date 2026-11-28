@@ -72,8 +72,7 @@ export default function Header() {
           <Link to="/" className="flex items-center gap-2.5" aria-label="Vutlo Home">
             <Logo size={36} animated />
             <span className="hidden sm:block text-xl font-black tracking-tight">
-              Video<span className="text-emerald">Vault</span>
-              <span className="ml-1.5 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-extrabold text-gold uppercase tracking-wider">Pro</span>
+              Vutlo
             </span>
           </Link>
 

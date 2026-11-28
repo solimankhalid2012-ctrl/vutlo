@@ -20,7 +20,7 @@ export default function AdminLayout({ children }) {
   return (
     <div className="min-h-screen bg-void">
       <aside className="fixed inset-y-0 start-0 z-40 w-60 border-e border-white/10 bg-black/40 p-4">
-        <div className="mb-6 text-lg font-black">Video<span className="text-emerald">Vault</span> Admin</div>
+        <div className="mb-6 text-lg font-black">Vutlo Admin</div>
         <nav className="space-y-1">
           {links.map(([icon, label, to]) => (
             <Link
