@@ -26,6 +26,6 @@ describe("فشل آمن لقاعدة البيانات", () => {
   it("رسالة فشل الاتصال لا تحتوي تفاصيل Prisma/الرابط", () => {
     const src = readFileSync("server/services/db.js", "utf8");
     expect(src).toContain("فشل الاتصال بقاعدة البيانات في الإنتاج");
-    expect(src).toMatch(/catch \{\s*\/\/ لا نطبع e\.message/);
+    expect(src).toMatch(/catch \((?:err|e)\) \{\s*\/\/ لا نطبع e\.message/);
   });
 });

@@ -66,8 +66,13 @@ export async function initDb() {
     await prisma.$connect();
     mode = url.startsWith("file:") ? "sqlite" : "postgres";
     console.log(`[db] Connected — ${mode.toUpperCase()} + Prisma`);
-  } catch {
+  } catch (err) {
     // لا نطبع e.message: قد تحوي بيانات اعتماد DATABASE_URL.
+    // نُخفي أي رابط postgres وأي رمز طويل قبل تسجيل نسخة مُطهّرة لل تشخيص.
+    const safe = String(err?.message || err)
+      .replace(/(postgres(?:ql)?:\/\/)[^\s]+/gi, "$1[redacted]")
+      .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]");
+    console.error(`[db] فشل اتصال Prisma (${err?.name || "Error"}): ${safe}`);
     if (isProd) throw new Error("[db] فشل الاتصال بقاعدة البيانات في الإنتاج — راجع DATABASE_URL دون طباعته");
     prisma = null;
     mode = "memory";
