@@ -31,15 +31,18 @@
 
 الصورة كانت تبني `@prisma/client` بمخطط SQLite بينما `DATABASE_URL` على Render PostgreSQL، فسقط الاتصال إلى الذاكرة (`@prisma/client did not initialize yet`). أُصلح ذلك بـ:
 
-- `prisma/schema.postgres.prisma`: نسخة من المخطط بمزوّد `postgresql` (مخطط التطوير SQLite لم يتغيّر).
+- `prisma/schema.postgres.prisma`: نسخة من المخطط بمزوّد `postgresql` و`binaryTargets = ["native","debian-openssl-3.0.x"]` (مخطط التطوير SQLite لم يتغيّر).
 - `Dockerfile`: توليد عميل Prisma بمخطط PostgreSQL في مرحلة البناء، نسخ العميل وCLI إلى صورة التشغيل، وتطبيق `prisma db push --skip-generate` عند الإقلاع قبل تشغيل السيرفر.
-- `.dockerignore` جديد يمنع دخول `.env*` و`.git` و`node_modules` و`dist` و`downloads` وreports/tests إلى سياق البناء.
+- `.dockerignore` يمنع دخول `.env*` و`.git` و`node_modules` و`dist` و`downloads` وreports/tests إلى سياق البناء.
+- أُضيف تسجيل مُطهَّر لخطأ اتصال Prisma (بلا رابط ولا رموز) بعد تعذّر تشخيص أول نشر؛ كشف السجل أن المحرك وُلّد لـ`debian-openssl-1.1.x` بينما يحتاج التشغيل `debian-openssl-3.0.x`، فأُضيف الهدف الصريح.
 
 ## التحقق
 
 - محلياً بعد التغييرات: `npm run lint` نظيف، `npm test -- --run` = 466/466 في 35 ملفاً.
-- `GET /` و`/download` = 200 HTML، `/favicon.svg` = 200، `/u/does-not-exist` = 404 من الخلفية، و`/api/health` عبر Vercel يعيد بيانات الخادم الجديد (إصدار yt-dlp `2026.11.23` بدل القديم `2026.08.19`).
-- قبل دفع Phase 2 كانت الخلفية الجديدة تُشغّل كود `main` القديم فكانت تُظهر `db:"memory"` رغم وجود `DATABASE_URL`؛ بعد الدفع وإعادة النشر يُتوقّع `db:"postgres"`.
+- `GET /` و`/download` = 200 HTML، `/favicon.svg` = 200، `/u/does-not-exist` = 404 من الخلفية.
+- سلسلة الدفعات: `343c157` (Phase 2) ← `4915a9d` (الخدمة الجديدة وrewrites) ← `05009fc` (تشخيص Prisma المُطهَّر) ← `b12aeed` (تصحيح محرك OpenSSL).
+- **الحالة النهائية بعد نشر `b12aeed`:** `/api/health` على كلٍّ من `https://vutlo.vercel.app` و`https://vutlo-api.onrender.com` يعيد `db:"postgres"` مع yt-dlp `2026.11.23`؛ لا وضع ذاكرة في الإنتاج.
+- الجداول أُنشئت تلقائياً عبر `prisma db push` عند إقلاع الحاوية.
 
 ## متبقٍ للمشغّل
 
