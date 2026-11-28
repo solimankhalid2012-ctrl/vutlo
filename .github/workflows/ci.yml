@@ -22,8 +22,16 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run lint
-      # تشغيل الملفات بالتسلسل: أي تعدد عاملين (vmThreads/forks/threads)
-      # أُلغي أو علّق على رانرات GitHub المجانية لهذا المشروع.
-      - run: npm test -- --run --no-file-parallelism
-        timeout-minutes: 10
+      # رانر GitHub يقتل خطوة Vitest إذا أنشأت عدة عاملين في عملية واحدة،
+      # حتى مع --no-file-parallelism. تشغيل كل ملف في عملية منفصلة يتجاوز
+      # ذلك دون إلغاء أي اختبار أو تعطيل العزل بين الملفات.
+      - name: Tests — ملف لكل عملية
+        run: |
+          failed=0
+          for f in tests/*.test.js tests/*.test.jsx; do
+            echo "=== $f"
+            npx vitest run --run "$f" || failed=1
+          done
+          exit "$failed"
+        timeout-minutes: 12
       - run: npm run build

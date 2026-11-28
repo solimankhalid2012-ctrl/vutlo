@@ -105,6 +105,10 @@ uploadApiRoutes.post(
 uploadApiRoutes.get("/upload/:id", (req, res) => {
   const rec = getUpload(req.params.id);
   if (!rec) return res.status(404).json({ error: "الملف غير موجود" });
+  // تقرير المسح مرتبط برفعة ضيف: لا يقرأه ضيف آخر بمجرّد تخمين المعرّف.
+  if (rec.userId && rec.userId !== guestId(req)) {
+    return res.status(403).json({ error: "هذا الملف يخص جلسة أخرى" });
+  }
   res.json({ id: rec.id, name: rec.name, size: rec.size, mime: rec.mime, createdAt: rec.createdAt, scan: rec.scan });
 });
 

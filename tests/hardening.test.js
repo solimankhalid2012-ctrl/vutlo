@@ -35,4 +35,14 @@ describe("تصلب الواجهة والخادم", () => {
     const src = read("src/hooks/useAdvOptions.js");
     expect(src).toContain("delete persisted.password");
   });
+
+  it("تقرير المسح محمي بملكية الضيف أيضاً", () => {
+    const src = read("server/routes/uploadRoutes.js");
+    const report = src.slice(
+      src.indexOf('uploadApiRoutes.get("/upload/:id"'),
+      src.indexOf('uploadApiRoutes.post("/gif-local"'),
+    );
+    expect(report).toContain("guestId(req)");
+    expect(report).toContain("403");
+  });
 });
