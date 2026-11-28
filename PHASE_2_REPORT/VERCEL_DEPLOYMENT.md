@@ -42,7 +42,8 @@
 - محلياً بعد التغييرات: `npm run lint` نظيف، `npm test -- --run` = 482/482 في 38 ملفاً.
 - `GET /` و`/download` = 200 HTML، `/favicon.svg` = 200، `/u/does-not-exist` = 404 من الخلفية.
 - سلسلة الدفعات: `343c157` (Phase 2) ← `4915a9d` (الخدمة الجديدة وrewrites) ← `05009fc` (تشخيص Prisma المُطهَّر) ← `b12aeed` (تصحيح محرك OpenSSL) ← `806f66c` (توثيق الحالة) ← `523040f` (النطاق المعياري وبصمة CSP) ← `54a9271` (توثيق النشر) ← `fc604b2` (404/وصولية/حالات الجدولة/CI) ← `5c65aad` (تحديد عُمل Vitest في CI) ← الدفعة الختامية لتوحيد الاسم التجاري.
-- **الحالة النهائية بعد نشر `b12aeed`:** `/api/health` على كلٍّ من `https://vutlo.vercel.app` و`https://vutlo-api.onrender.com` يعيد `db:"postgres"` مع yt-dlp `2026.11.23`؛ لا وضع ذاكرة في الإنتاج.
+- **الحالة النهائية:** آخر نشر إنتاجي `vutlo-hcjl2tyh9-solimankhalid2012-ctrls-projects.vercel.app` مع توجيه Production إلى `https://vutlo.vercel.app` (من الدفعة `a3d69b0`)؛ CI المقابل `46171891737` أخضر بكل الوظائف. `/api/health` على كلٍّ من Vercel و`https://vutlo-api.onrender.com` يعيد `db:"postgres"` مع yt-dlp `2026.11.23` وبلا حقل `bin`؛ لا وضع ذاكرة في الإنتاج.
+- تحقّق نهائي على `https://vutlo.vercel.app`: canonical واحد، CSP بطبعة `N2BWjZid`، لا أثر لـ`VideoVault`/`videovault.pro`، لا رابط manifest، sitemap فيه 18 رابطاً معيارياً وصفر روابط قديمة، robots محدّث، وصفحة 404 تُعرض من DOM عبر المسار wildcard (الـHTML الأولي هو SPA shell).
 - الجداول أُنشئت تلقائياً عبر `prisma db push` عند إقلاع الحاوية.
 - بقرار المشغّل، canonical وJSON-LD في `index.html` و`Sitemap` في `robots.txt` وكل `<loc>` في `sitemap.xml` تشير الآن إلى `https://vutlo.vercel.app`؛ كذلك روابط ملحق Chrome الافتراضية و`.github/workflows/keepalive.yml` (بات يوقظ `vutlo-api`). ضُبط `VITE_SITE_URL=https://vutlo.vercel.app` في بيئة Production على Vercel.
 - تغيير JSON-LD غيّر بصمته، فحدَّثنا `SCRIPT_DIGESTS.jsonld` في `server/config/csp.js`؛ تحقّقنا أن ترويسة CSP الصادرة من Render تحمل البصمة الجديدة، و476/476 اختبار ما زالت ناجحة.
