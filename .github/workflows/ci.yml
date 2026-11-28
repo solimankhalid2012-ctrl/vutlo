@@ -10,6 +10,9 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,5 +21,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test -- --run
+      # عاملان فقط لتجنّب إلغاء المهمة على رانرات محدودة الموارد.
+      - run: npm test -- --run --pool=forks --maxWorkers=2
       - run: npm run build
