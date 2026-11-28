@@ -96,3 +96,19 @@ describe("بصمات السكربتات inline تطابق HTML الفعلي", ()
     expect(CSP_SCRIPT_HASHES).not.toContain(...inlineScriptHashes(evil));
   });
 });
+
+describe("Vercel: الواجهة الثابتة بنفس السياسة", () => {
+  it("vercel.json يطبّق CSP بالبصمات نفسها على كل المسارات", () => {
+    const cfg = JSON.parse(read("vercel.json"));
+    const csp = cfg.headers?.find((h) => h.headers?.some((x) => x.key === "Content-Security-Policy"));
+    expect(csp, "لا توجد ترويسة CSP في vercel.json").toBeTruthy();
+    const value = csp.headers.find((x) => x.key === "Content-Security-Policy").value;
+
+    const scriptPart = value.match(/script-src ([^;]*)/)?.[1] || "";
+    expect(scriptPart, "script-src مفقود").not.toBe("");
+    expect(scriptPart).not.toContain("'unsafe-inline'");
+    for (const h of CSP_SCRIPT_HASHES) expect(scriptPart).toContain(h);
+    expect(value).toContain("default-src 'self'");
+    expect(value).toContain("object-src 'none'");
+  });
+});
