@@ -111,7 +111,7 @@ npm run server   # الباكند على 4001 (للتطوير المحلي فق�
 - الواجهة: **Vercel** — `npm run build` → مجلد `dist`
 - الباكند: **Render** عبر `render.yaml` (حاوية Docker، الأمر `node server/server.js`)،
   أو VPS حسب `DEPLOY.md` و`deploy/setup-vutlo.sh`. أمر `npm run server` للتطوير المحلي.
-- أضِف `VITE_SITE_URL=https://vutlo.onrender.com` في بيئة Render/Vercel
+- أضِف `VITE_SITE_URL=https://vutlo.vercel.app` في بيئة Vercel/Render
 - متغيّرات مطلوبة على السيرفر: `JWT_SECRET`، `ADMIN_JWT_SECRET` (قيمة مختلفة)،
   `ADMIN_PASS_HASH` و`ADMIN_EMAIL` (راجع `.env.example`)
 - روابط الملفات النسبية `/files/...` و`/u/...` تُحوَّل لمطلقة تلقائياً في الواجهة

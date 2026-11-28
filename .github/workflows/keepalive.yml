@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Wake Render instance
-        run: curl -fsS -o /dev/null --max-time 60 https://vutlo.onrender.com/api/health || true
+        run: curl -fsS -o /dev/null --max-time 60 https://vutlo-api.onrender.com/api/health || true

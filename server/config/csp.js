@@ -31,7 +31,7 @@ export function sha256Base64(text) {
  */
 export const SCRIPT_DIGESTS = {
   lang: "oNT7OWkOi8QRFNbp9DA7k2F08BIQf5Uij15lkXgeSc0=", // ضبط lang/dir قبل الرسم
-  jsonld: "eTCt49RN4ks4zeo4U2ciP9k8CfuG/lcRAD702r7FUJ8=", // JSON-LD (SEO)
+  jsonld: "N2BWjZidzBhWt+HPWGJbEoja5vnNsyyFdjDMTcj3NrQ=", // JSON-LD (SEO) — يُحدَّث عند تغيير رابط النطاق في index.html
 };
 
 /** رموز CSP الجاهزة: 'sha256-<base64>' */
