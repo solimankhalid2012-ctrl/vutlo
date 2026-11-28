@@ -62,6 +62,12 @@ export function isJobArtifact(name) {
   return /^job_[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(name));
 }
 
+/** ملفات GIF المؤقتة تُنظَّف في finally، لكن إنهاءً قسرياً (crash/kill)
+ *  يتركها بلا مالك. نطاقها معروف ⇒ نضيفها للتنظيف بأجل قصير. */
+const TEMP_ARTIFACT = /^\.(gifpalette|gifsrc)_[A-Za-z0-9._-]+$/;
+export const isTempArtifact = (name) => TEMP_ARTIFACT.test(String(name));
+const TEMP_TTL_MS = 60 * 60_000;
+
 /** حذف الملفات المنتهية الأجل. يُرجع { removed, bytes } أو {0,0} إن لم
  *  يوجد المجلد (لا نرمي: التنظيف عملية صيانة لا يجب أن تُسقط الخادم). */
 export function sweepOldFiles(now = Date.now()) {
@@ -75,11 +81,12 @@ export function sweepOldFiles(now = Date.now()) {
   }
   for (const ent of entries) {
     if (!ent.isFile()) continue; // لا نلمس المجلدات
-    if (!isJobArtifact(ent.name)) continue; //لا نحذف ما ليس من مخرجاتنا
+    const temp = isTempArtifact(ent.name);
+    if (!isJobArtifact(ent.name) && !temp) continue; //لا نحذف ما ليس من مخرجاتنا
     const full = path.join(DOWNLOAD_DIR, ent.name);
     try {
       const st = fs.statSync(full);
-      if (now - st.mtimeMs <= FILE_TTL_MS) continue;
+      if (now - st.mtimeMs <= (temp ? TEMP_TTL_MS : FILE_TTL_MS)) continue;
       fs.unlinkSync(full);
       removed += 1;
       bytes += st.size;

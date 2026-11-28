@@ -22,6 +22,7 @@ const ALLOWED = new Set(
 );
 const MAX_PER_WINDOW = Math.max(1, Number(process.env.BOT_MAX_PER_MIN) || 3);
 const WINDOW_MS = 60_000;
+const MAX_TRACKED_CHATS = 2000;
 
 const hits = new Map();
 
@@ -44,13 +45,18 @@ const chatAllowed = (id) => ALLOWED.size === 0 || ALLOWED.has(String(id).replace
 function withinLimit(id) {
   const now = Date.now();
   const list = (hits.get(id) || []).filter((t) => now - t < WINDOW_MS);
-  if (list.length >= MAX_PER_WINDOW) {
-    hits.set(id, list);
-    return false;
+  const over = list.length >= MAX_PER_WINDOW;
+  if (over) hits.set(id, list);
+  else { list.push(now); hits.set(id, list); }
+  // منع نمو الخريطة بلا حدّ مع محادثات جديدة لا تعود أبداً.
+  if (hits.size > MAX_TRACKED_CHATS) {
+    for (const [k, v] of hits) {
+      if (k === id) continue;
+      if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+      if (hits.size <= MAX_TRACKED_CHATS) break;
+    }
   }
-  list.push(now);
-  hits.set(id, list);
-  return true;
+  return !over;
 }
 
 /** GET verification — مقارنة ثابتة الزمن حتى لا تكشف سرعة الردّ ما إذا طابق */

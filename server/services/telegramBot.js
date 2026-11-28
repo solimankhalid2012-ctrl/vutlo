@@ -20,6 +20,9 @@ const ALLOWED = new Set(
 );
 const MAX_PER_WINDOW = Math.max(1, Number(process.env.BOT_MAX_PER_MIN) || 3);
 const WINDOW_MS = 60_000;
+// بوت عام ⇒ معرّفات محادثات جديدة بلا توقف. بلا سقف تنمو الخريطتان للأبد.
+const MAX_TRACKED_CHATS = 2000;
+const MAX_CHAT_JOBS = 2000;
 
 /** نافذة الطلبات لكل محادثة: Map<chatId, number[]> */
 const hits = new Map();
@@ -31,13 +34,28 @@ const chatAllowed = (id) => ALLOWED.size === 0 || ALLOWED.has(String(id));
 function withinLimit(id) {
   const now = Date.now();
   const list = (hits.get(id) || []).filter((t) => now - t < WINDOW_MS);
-  if (list.length >= MAX_PER_WINDOW) {
-    hits.set(id, list);
-    return false;
+  const over = list.length >= MAX_PER_WINDOW;
+  if (over) hits.set(id, list);
+  else { list.push(now); hits.set(id, list); }
+  // حذف المفاتيح الخاملة عند تجاوز السقف فقط (لا مسح دوري مكلف لكل رسالة).
+  if (hits.size > MAX_TRACKED_CHATS) {
+    for (const [k, v] of hits) {
+      if (k === id) continue;
+      if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+      if (hits.size <= MAX_TRACKED_CHATS) break;
+    }
   }
-  list.push(now);
-  hits.set(id, list);
-  return true;
+  return !over;
+}
+
+/** تذكّر ملكية المهمة مع سقف صارم: أقدم المفاتيح تخرج أولاً (Map مرتّب). */
+function rememberJob(jobId, chatId) {
+  chatJobs.set(jobId, chatId);
+  while (chatJobs.size > MAX_CHAT_JOBS) {
+    const oldest = chatJobs.keys().next().value;
+    if (oldest === jobId) break;
+    chatJobs.delete(oldest);
+  }
 }
 
 async function tg(method, payload) {
@@ -105,7 +123,7 @@ export async function handleTelegramUpdate(update) {
   try {
     const info = await getVideoInfo(link);
     const job = await queueDownload(link, { quality: "1080p", format: "mp4" });
-    chatJobs.set(job.jobId, chatId);
+    rememberJob(job.jobId, chatId);
     await say(
       chatId,
       `${info.title}\nالمدة: ${info.duration}\n${info.uploader || "—"}\n\nبدأ التحميل\nتابع التقدم: /job ${job.jobId}`

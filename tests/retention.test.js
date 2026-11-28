@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import path from "path";
 import { DOWNLOAD_DIR } from "../server/services/paths.js";
-import { sweepOldFiles, isJobArtifact, FILE_TTL_MS } from "../server/services/retention.js";
+import { sweepOldFiles, isJobArtifact, isTempArtifact, FILE_TTL_MS } from "../server/services/retention.js";
 
 /** اسم ملف فريد لكل اختبار حتى لا يصطدم الملفوف Maverick.
  * لا بد أن يبدأ بـ`job_`: التنظيف يقتصر على مخرجات التطبيق (isJobArtifact)،
@@ -123,5 +123,29 @@ describe("نطاق التنظيف: مخرجات التطبيق فقط", () => {
     const r = sweepOldFiles();
     expect(fs.existsSync(j)).toBe(false);
     expect(r.removed).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("ملفات GIF المؤقتة بعد إنهاء قسري", () => {
+  it("isTempArtifact يقبل أنماطنا فقط", () => {
+    expect(isTempArtifact(".gifpalette_mj4x.png")).toBe(true);
+    expect(isTempArtifact(".gifsrc_job_abc.gif")).toBe(true);
+    expect(isTempArtifact(".gitkeep")).toBe(false);
+    expect(isTempArtifact("notes.txt")).toBe(false);
+  });
+
+  it("تُنظَّف بعد ساعة لا بعد أجل الملفات الطويل", () => {
+    const old = path.join(DOWNLOAD_DIR, `.gifpalette_t${tag}_old.png`);
+    const fresh = path.join(DOWNLOAD_DIR, `.gifsrc_t${tag}_fresh.gif`);
+    try {
+      fs.writeFileSync(old, "x");
+      fs.utimesSync(old, new Date(0), new Date(0));
+      fs.writeFileSync(fresh, "x");
+      sweepOldFiles();
+      expect(fs.existsSync(old)).toBe(false);
+      expect(fs.existsSync(fresh)).toBe(true);
+    } finally {
+      for (const f of [old, fresh]) if (fs.existsSync(f)) fs.unlinkSync(f);
+    }
   });
 });
