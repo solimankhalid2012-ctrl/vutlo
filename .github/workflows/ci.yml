@@ -10,6 +10,11 @@ on:
 env:
   CI: "true"
 
+# دفعة جديدة على نفس الفرع تُلغي التشغيل القديم بدل تراكم وظائف على الرانر.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -44,6 +49,10 @@ jobs:
       - run: npm ci
       - name: Test files — shard ${{ matrix.shard }}
         shell: bash
+        env:
+          # اختبارات الوحدة لا تحتاج yt-dlp حقيقي؛ مسار غير موجود يجعل
+          # spawn يفشل فوراً بـENOENT بدل إقلاع عملية على رانر GitHub.
+          YTDLP_BIN: /nonexistent/yt-dlp-for-unit-tests
         run: |
           files=(tests/*.test.js tests/*.test.jsx)
           i=0
