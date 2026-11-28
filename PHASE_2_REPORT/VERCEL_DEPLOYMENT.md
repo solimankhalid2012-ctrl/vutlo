@@ -4,8 +4,8 @@
 
 - **المشروع:** `solimankhalid2012-ctrls-projects/vutlo`
 - **النطاق الإنتاجي:** `https://vutlo.vercel.app`
-- **أحدث نشر:** `dpl_8qc4YF61ajjMP5WDYjFZA79gUYgW`
-  `https://vutlo-jnfsodwul-solimankhalid2012-ctrls-projects.vercel.app`
+- **أحدث نشر:** `dpl_E5CNUzYQkgPUqzvM3ZU34xE3npQM`
+  `https://vutlo-4t5ae12go-solimankhalid2012-ctrls-projects.vercel.app`
 - **الإعداد:** Vite (`npm run build` → `dist`)، rewrites إلى الخلفية الجديدة على Render.
 - **ملاحظة CLI:** أول نشر للمشروع عُيّن إلى Production تلقائياً؛ النشر الأخير استخدم `--prod --yes` صراحةً.
 - `vercel.json` يُعيد توجيه `/api/:path*` و`/u/:path*` و`/files/:path*` إلى `https://vutlo-api.onrender.com`، ثم SPA fallback إلى `/index.html`.
@@ -40,10 +40,11 @@
 
 - محلياً بعد التغييرات: `npm run lint` نظيف، `npm test -- --run` = 466/466 في 35 ملفاً.
 - `GET /` و`/download` = 200 HTML، `/favicon.svg` = 200، `/u/does-not-exist` = 404 من الخلفية.
-- سلسلة الدفعات: `343c157` (Phase 2) ← `4915a9d` (الخدمة الجديدة وrewrites) ← `05009fc` (تشخيص Prisma المُطهَّر) ← `b12aeed` (تصحيح محرك OpenSSL).
+- سلسلة الدفعات: `343c157` (Phase 2) ← `4915a9d` (الخدمة الجديدة وrewrites) ← `05009fc` (تشخيص Prisma المُطهَّر) ← `b12aeed` (تصحيح محرك OpenSSL) ← `806f66c` (توثيق الحالة) ← `523040f` (النطاق المعياري وبصمة CSP).
 - **الحالة النهائية بعد نشر `b12aeed`:** `/api/health` على كلٍّ من `https://vutlo.vercel.app` و`https://vutlo-api.onrender.com` يعيد `db:"postgres"` مع yt-dlp `2026.11.23`؛ لا وضع ذاكرة في الإنتاج.
 - الجداول أُنشئت تلقائياً عبر `prisma db push` عند إقلاع الحاوية.
 - بقرار المشغّل، canonical وJSON-LD في `index.html` و`Sitemap` في `robots.txt` وكل `<loc>` في `sitemap.xml` تشير الآن إلى `https://vutlo.vercel.app`؛ كذلك روابط ملحق Chrome الافتراضية و`.github/workflows/keepalive.yml` (بات يوقظ `vutlo-api`). ضُبط `VITE_SITE_URL=https://vutlo.vercel.app` في بيئة Production على Vercel.
+- تغيير JSON-LD غيّر بصمته، فحدَّثنا `SCRIPT_DIGESTS.jsonld` في `server/config/csp.js`؛ تحقّقنا أن ترويسة CSP الصادرة من Render تحمل البصمة الجديدة، و466/466 اختبار ما زالت ناجحة.
 
 ## متبقٍ للمشغّل
 
