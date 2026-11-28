@@ -10,6 +10,7 @@ import { useAdvOptions } from "../../hooks/useAdvOptions.js";
  */
 export default function ScheduleBox({ initialUrl = "" }) {
   const { t, lang } = useLang();
+  const ar = lang === "ar";
   const { adv } = useAdvOptions();
   const [url, setUrl] = useState(initialUrl);
   const [runAt, setRunAt] = useState("");
@@ -17,6 +18,7 @@ export default function ScheduleBox({ initialUrl = "" }) {
   const [format, setFormat] = useState("mp4");
   const [scheds, setScheds] = useState([]);
   const [msg, setMsg] = useState("");
+  const [msgOk, setMsgOk] = useState(true);
 
   const refresh = useCallback(async () => {
     try { setScheds(await getSchedules()); } catch {}
@@ -28,17 +30,25 @@ export default function ScheduleBox({ initialUrl = "" }) {
     if (!url.trim() || !runAt) return;
     try {
       await scheduleDownload({ url: url.trim(), runAt: new Date(runAt).toISOString(), quality, format, ...adv });
+      setMsgOk(true);
       setMsg("" + t("sched.ok"));
       setUrl(""); setRunAt("");
       refresh();
     } catch (e) {
+      // رسالة الفشل كانت تظهر بخط أخضر كأنها نجاح (UX-05).
+      setMsgOk(false);
       setMsg("" + e.message);
     }
     setTimeout(() => setMsg(""), 3000);
   };
 
   const doCancel = async (id) => {
-    try { await cancelSchedule(id); refresh(); } catch {}
+    try { await cancelSchedule(id); refresh(); }
+    catch (e) {
+      setMsgOk(false);
+      setMsg(`${ar ? "تعذّر إلغاء الجدولة" : "Could not cancel schedule"}: ${e.message || ""}`);
+      setTimeout(() => setMsg(""), 3000);
+    }
   };
 
   return (
@@ -71,7 +81,11 @@ export default function ScheduleBox({ initialUrl = "" }) {
         </select>
       </div>
 
-      {msg && <p className="mt-2 text-sm text-mint">{msg}</p>}
+      {msg && (
+        <p role="status" aria-live="polite" className={`mt-2 text-sm ${msgOk ? "text-mint" : "text-red-300"}`}>
+          {msg}
+        </p>
+      )}
 
       <div className="mt-3 space-y-1.5">
         {scheds.length === 0 && <p className="text-xs text-white/35">{t("sched.empty")}</p>}

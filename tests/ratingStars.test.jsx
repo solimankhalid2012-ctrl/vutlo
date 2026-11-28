@@ -50,7 +50,7 @@ describe("نجوم التقييم", () => {
     expect(host.querySelector(".rating")).toBeTruthy();
     expect(inputs().map((i) => i.value)).toEqual(["5", "4", "3", "2", "1"]);
     expect(inputs().every((i) => i.type === "radio")).toBe(true);
-    expect(labels().map((l) => l.getAttribute("title"))).toEqual(["5 stars", "4 stars", "3 stars", "2 stars", "1 star"]);
+    expect(labels().map((l) => l.getAttribute("title"))).toEqual(["5 نجوم", "4 نجوم", "3 نجوم", "2 نجوم", "1 نجمة"]);
     // كل label: النجمة الفارغة + الذهبية + الظل
     for (const l of labels()) {
       expect(l.querySelector("svg.svgOne")).toBeTruthy();

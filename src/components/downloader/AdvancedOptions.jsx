@@ -22,8 +22,8 @@ export default function AdvancedOptions({ compact = false, defaultOpen = false }
         <span className="font-black">{t("download.advTitle")}</span>
         <span className="flex items-center gap-2 text-xs font-bold text-white/45">
           {saved && <span className="chip">{t("download.saved")}</span>}
-          {hasTrim() && <span className="chip"></span>}
-          {adv.subs && <span className="chip"></span>}
+          {hasTrim() && <span className="chip">{t("download.trim")}</span>}
+          {adv.subs && <span className="chip">{t("download.subs")}</span>}
           <span className={`transition-transform ${open ? "rotate-180" : ""}`}></span>
         </span>
       </button>

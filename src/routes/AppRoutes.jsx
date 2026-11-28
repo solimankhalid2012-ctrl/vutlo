@@ -26,6 +26,7 @@ const AdminLogin = lazy(() => import("../pages/admin/Login.jsx"));
 const AdminDashboard = lazy(() => import("../pages/admin/Dashboard.jsx"));
 // مقال (لا توجد صفحات دخول/تسجيل للجمهور — الجميع ضيوف)
 const Post = lazy(() => import("../pages/Post.jsx"));
+const NotFound = lazy(() => import("../pages/NotFound.jsx"));
 
 /**
  * /:lang — كان يعرض الرئيسية فقط ويتجاهل المعامل، فيظهر /en بالعربية.
@@ -45,6 +46,8 @@ function LangRoute() {
     if (valid && lang !== wanted) changeLang(wanted);
   }, [valid, wanted, lang, changeLang]);
 
+  // معامل غير معروف ليس «لغة» ⇒ صفحة 404 بدل إخفاء الخطأ بإعادة توجيه.
+  if (!valid) return <NotFound />;
   return <Navigate to="/" replace />;
 }
 
@@ -72,7 +75,7 @@ export default function AppRoutes() {
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/blog/:slug" element={<Post />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </PageTransition>
       <CookieConsent />

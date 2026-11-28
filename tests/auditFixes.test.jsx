@@ -167,10 +167,11 @@ describe("مسار /:lang — كان يعرض الرئيسية ويتجاهل ا
     expect(window.location.pathname).toBe("/");
   });
 
-  it("مسار غير معروف يعود للرئيسية ولا يغيّر اللغة", async () => {
+  it("مسار غير معروف يعرض 404 ولا يغيّر اللغة", async () => {
     const before = document.documentElement.lang;
     const root = await navigate("/not-a-language");
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe("/not-a-language");
+    expect(root.textContent).toContain("404");
     expect(document.documentElement.lang).toBe(before);
     expect(root.innerHTML.length).toBeGreaterThan(300);
   });

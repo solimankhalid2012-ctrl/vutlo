@@ -12,6 +12,8 @@ const MAX_FUTURE = 1000 * 60 * 60 * 24 * 30; // حتى 30 يوماً
 const MAX_TIMEOUT = 2 ** 31 - 1; // أقصى delay يقبله setTimeout (~24.8 يوماً)
 const MAX_PENDING_PER_GUEST = 20;
 const IDEM_TTL = 1000 * 60 * 10;
+// مهمة ماتّ موعدها أثناء إيقاف السيرفر أكثر من 5 دقائق لا تُشغَّل بأثر رجعي.
+const MAX_LATENESS = 1000 * 60 * 5;
 
 /** خطأ إدخال مكتوب بيدنا ⇒ آمن للعرض (expose) مع 400 */
 const schedError = (message) => {
@@ -20,6 +22,14 @@ const schedError = (message) => {
   e.expose = true;
   return e;
 };
+
+/** تحديث القاعدة مع تسجيل الفشل بدل ابتلاعه (BUG-12). */
+function persist(id, patch) {
+  return db.updateSchedule(id, patch).catch((err) => {
+    console.error(`[scheduler] تعذّر حفظ تحديث الجدولة ${id}:`, err?.message || err);
+    return false;
+  });
+}
 
 /** جدولة تحميل لوقت لاحق — تُنفّذ تلقائياً عبر queueDownload.
  *  SEC-01: التحقق من الرابط/SSRF هنا قبل إنشاء أي سجل، لا عند التنفيذ. */
@@ -70,24 +80,34 @@ export async function scheduleDownload({ url, runAt, options = {}, userId = null
 function arm(rec) {
   const remaining = new Date(rec.runAt).getTime() - Date.now();
   if (rec.status !== "pending") return;
-  if (remaining <= 0) return void fire(rec);
+  if (remaining <= 0) {
+    // بعد إعادة التشغيل: لا ننفّذ جدولة انتهت صلاحيتها منذ زمن (BUG-11).
+    if (-remaining > MAX_LATENESS) {
+      const reason = "انتهت صلاحية الجدولة قبل تشغيلها بعد إعادة التشغيل";
+      rec.status = "error";
+      rec.error = reason;
+      persist(rec.id, { status: "error", error: reason });
+      return;
+    }
+    return void fire(rec);
+  }
   rec.timer = setTimeout(() => (remaining > MAX_TIMEOUT ? arm(rec) : fire(rec)), Math.min(remaining, MAX_TIMEOUT));
   rec.timer.unref?.();
 }
 
 async function fire(rec) {
   rec.status = "running";
-  db.updateSchedule(rec.id, { status: "running" }).catch(() => {});
+  persist(rec.id, { status: "running" });
   try {
     // نمرّر معرّف تبويب الضيف حتى يستطيع صاحبه متابعة المهمة الناتجة فقط.
     const job = await queueDownload(rec.url, { ...rec.options, userId: rec.userId || null });
     rec.jobId = job.jobId;
     rec.status = "done";
-    db.updateSchedule(rec.id, { status: "done", jobId: job.jobId }).catch(() => {});
+    persist(rec.id, { status: "done", jobId: job.jobId });
   } catch (e) {
     rec.status = "error";
     rec.error = String(e.message || e);
-    db.updateSchedule(rec.id, { status: "error", error: rec.error }).catch(() => {});
+    persist(rec.id, { status: "error", error: rec.error });
   }
 }
 
@@ -113,7 +133,7 @@ export async function cancelSchedule(id, userId = undefined) {
   }
   // نحدّث القاعدة أيضاً: مهمة محفوظة من جلسة سابقة ليست في الذاكرة،
   // والإلغاء ينجح فعلياً فلا يجوز أن يردّ السيرفر 404.
-  const saved = await db.updateSchedule(id, { status: "cancelled" }).catch(() => false);
+  const saved = await persist(id, { status: "cancelled" });
   return !!rec || !!saved;
 }
 
@@ -151,7 +171,7 @@ export async function restoreSchedules() {
     } catch (e) {
       rec.status = "error";
       rec.error = `رابط غير صالح عند الاستعادة: ${e?.message || e}`;
-      db.updateSchedule(rec.id, { status: "error", error: rec.error }).catch(() => {});
+      persist(rec.id, { status: "error", error: rec.error });
     }
   }
   console.log(`[scheduler] أُعيد تسليح ${pending.length} مهمة مجدولة بعد الإقلاع`);

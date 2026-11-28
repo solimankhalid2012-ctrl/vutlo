@@ -27,11 +27,15 @@ export default function LanguageMenu({ variant = "solid", alignEnd = false }) {
   const { lang, changeLang } = useLang();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const triggerRef = useRef(null);
+  const optionRefs = useRef([]);
   const current = LANGS.find((l) => l.code === lang) || LANGS[0];
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e) => {
+      if (e.key === "Escape") { setOpen(false); triggerRef.current?.focus(); }
+    };
     const onDown = (e) => {
       if (e.target instanceof Node && !rootRef.current?.contains(e.target)) setOpen(false);
     };
@@ -43,10 +47,31 @@ export default function LanguageMenu({ variant = "solid", alignEnd = false }) {
     };
   }, [open]);
 
+  // فتح القائمة بلوحة المفاتيح/الفأرة يضع التركيز على أول خيار،
+  // ثم الأسهم/Home/End تتنقل بين الخيارات بدل الاعتماد على الفأرة فقط.
+  useEffect(() => {
+    if (open) optionRefs.current[0]?.focus?.();
+  }, [open]);
+
+  const onPopupKey = (e) => {
+    const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const items = optionRefs.current.filter(Boolean);
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    const next = e.key === "Home" ? 0
+      : e.key === "End" ? items.length - 1
+      : e.key === "ArrowDown" ? (i + 1) % items.length
+      : (i <= 0 ? items.length - 1 : i - 1);
+    items[next].focus();
+  };
+
   return (
     <div className="relative" ref={rootRef}>
       <button
         type="button"
+        ref={triggerRef}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -80,15 +105,17 @@ export default function LanguageMenu({ variant = "solid", alignEnd = false }) {
             transition={{ duration: 0.16 }}
             role="listbox"
             aria-label="Languages"
+            onKeyDown={onPopupKey}
             className={`lang-menu-pop ${alignEnd ? "lang-menu-pop-end" : ""}`}
             data-testid="lang-menu-pop"
           >
             <div className="lang-menu-grid">
-              {LANGS.map((l) => {
+              {LANGS.map((l, i) => {
                 const active = l.code === lang;
                 return (
                   <button
                     key={l.code}
+                    ref={(el) => { optionRefs.current[i] = el; }}
                     type="button"
                     role="option"
                     aria-selected={active}

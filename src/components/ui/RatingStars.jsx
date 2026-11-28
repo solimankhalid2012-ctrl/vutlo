@@ -78,7 +78,7 @@ export default function RatingStars({ storageKey = "vv-rating", onChange, classN
               onChange={() => pick(n)}
             />
             <label
-              title={n === 1 ? "1 star" : `${n} stars`}
+              title={ar ? `${n} ${n === 1 ? "نجمة" : "نجوم"}` : n === 1 ? "1 star" : `${n} stars`}
               htmlFor={idOf(n)}
               /* input مخفي (display:none) ⇒ لا يمكن الوصول إليه بلوحة المفاتيح،
                  فنجعل label نفسه قابلاً للتركيز ويقبل Enter/مسافة.

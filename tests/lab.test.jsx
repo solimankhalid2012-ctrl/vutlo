@@ -321,6 +321,25 @@ describe("صفحة /lab وقائمة اللغات", () => {
     expect(await waitGone('[data-testid="lang-menu-pop"]'), "النقر خارجها لم يغلق القائمة").toBe(true);
   });
 
+  it("قائمة اللغات: التركيز ينتقل بالأسهم من الخيار الأول إلى الثاني", async () => {
+    await navigate("/lab");
+    const btn = () => document.querySelector('[data-testid="lang-menu-btn"]');
+    await act(async () => { btn().click(); });
+    const pop = await waitFor('[data-testid="lang-menu-pop"]');
+    const opts = [...pop.querySelectorAll('[role="option"]')];
+    expect(document.activeElement).toBe(opts[0]);
+    await act(async () => {
+      pop.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(opts[1]);
+    await act(async () => {
+      pop.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(opts[opts.length - 1]);
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.activeElement).toBe(btn());
+  });
+
   it("اختيار لغة يغيّر الاتجاه ويغلق القائمة", async () => {
     await navigate("/lab");
     const btn = () => document.querySelector('[data-testid="lang-menu-btn"]');

@@ -20,7 +20,8 @@ export default function CookieConsent() {
 
   return (
     <div
-      role="dialog"
+      role="region"
+      aria-live="polite"
       aria-label={ar ? "اختيار الخصوصية" : "Privacy choice"}
       className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-2xl border border-white/15 bg-void-50/95 p-4 text-sm shadow-2xl backdrop-blur"
     >
