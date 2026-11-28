@@ -70,7 +70,9 @@ export function uniquePath(dir, fileName, exists = fs.existsSync) {
 /** مسار المصدر داخل مجلد التنزيل فقط — أي محاولة خروج (../) تُرفض. */
 export function resolveInDownloads(fileName, downloads = DOWNLOAD_DIR) {
   const raw = String(fileName || "").trim();
-  if (!raw || raw !== path.basename(raw) || raw === "." || raw === "..")
+  // رفض كلا الفاصلين على أي منصة: على Linux قد يكون "\\" جزءاً من الاسم،
+  // لكنه فاصل مسار على Windows ⇒ السماح به يفتح traversal عند النقل.
+  if (!raw || raw !== path.basename(raw) || raw.includes("/") || raw.includes("\\") || raw === "." || raw === "..")
     throw userError("اسم ملف غير صالح");
   const root = path.resolve(downloads);
   const src = path.resolve(root, raw);

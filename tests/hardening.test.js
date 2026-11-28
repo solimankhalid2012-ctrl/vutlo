@@ -36,6 +36,10 @@ describe("تصلب الواجهة والخادم", () => {
     expect(src).toContain("delete persisted.password");
   });
 
+  it("لا يُعلن الموقع كتطبيق قابل للتثبيت بلا service worker", () => {
+    expect(read("index.html")).not.toContain('rel="manifest"');
+  });
+
   it("تقرير المسح محمي بملكية الضيف أيضاً", () => {
     const src = read("server/routes/uploadRoutes.js");
     const report = src.slice(
