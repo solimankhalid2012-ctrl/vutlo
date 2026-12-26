@@ -72,6 +72,15 @@ for (let i = 0; i < 240; i += 1) {
   await new Promise((r) => setTimeout(r, 250));
 }
 agent = createAgent({ gateway: GATEWAY, local, privateKey, log });
+log(`أتصل بـ${GATEWAY} — قد يستغرق دقيقة إن كان الموقع نائماً…`);
 agent.start();
-log(`الخادم المساعد يعمل ومتصل بـ${GATEWAY}`);
-log("أبقِ هذه النافذة مفتوحة ليعمل يوتيوب على الموقع. لإيقافه: Ctrl+C");
+const state = await agent.check();
+if (state === "connected") {
+  log("✔ متصل: يوتيوب يعمل الآن على الموقع. أبقِ هذه النافذة مفتوحة.");
+} else if (state === "rejected") {
+  log("✖ الموقع رفض مفتاح هذا الجهاز. المفتاح العام المطلوب نشره:");
+  console.log(publicKeyOf(privateKey));
+} else {
+  log("✖ لم أصل إلى الموقع — تحقق من الإنترنت. أحاول تلقائياً ما دامت النافذة مفتوحة.");
+}
+log("للإيقاف: Ctrl+C");
