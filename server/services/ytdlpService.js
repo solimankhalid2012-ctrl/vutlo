@@ -14,7 +14,7 @@ import os from "os";
 import path from "path";
 import { videoToGif, FFMPEG, clampGifArgs } from "./ffmpegService.js";
 import { DOWNLOAD_DIR } from "./paths.js";
-import { findJobMedia, removeJobFiles } from "./jobFiles.js";
+import { findJobMedia, isJunkMedia, removeJobFiles } from "./jobFiles.js";
 import { assertSafeHttpUrl } from "../config/ssrfGuard.js";
 import { getSsrfProxyUrl } from "../config/ssrfProxy.js";
 
@@ -158,6 +158,16 @@ export function formatSort(format, height) {
   return height <= 1080
     ? `vcodec:h264,res:${height},acodec:aac,ext:mp4:m4a`
     : `res:${height},vcodec:h264,acodec:aac,ext:mp4:m4a`;
+}
+
+/** الوسائط نفسها بلا تفضيل H.264 (نسخة أخرى من الفيديو)، أو null إن جُرّبت. */
+export function otherCodecArgs(args) {
+  const i = args.indexOf("-S");
+  const keys = i === -1 ? [] : args[i + 1].split(",");
+  if (!keys.includes("vcodec:h264")) return null;
+  const next = [...args];
+  next[i + 1] = keys.filter((key) => key !== "vcodec:h264").join(",");
+  return next;
 }
 
 /**
@@ -792,6 +802,15 @@ function runAttempt(job, args, attempt) {
     if (job.status === "cancelled") { removeJobFiles(job.jobId); releaseSlot(job.jobId); return; }
     if (job.status === "error") { releaseSlot(job.jobId); return; }
     if (code === 0) {
+      const produced = findJobMedia(job.jobId, job.format);
+      if (produced && isJunkMedia(produced)) {
+        removeJobFiles(job.jobId);
+        const other = otherCodecArgs(args);
+        console.warn(`[job ${job.jobId}] ملف وهمي من المصدر${other ? " — إعادة المحاولة بترميز آخر" : ""}`);
+        if (other) retryLater(job, other, attempt, 300, "أعاد الموقع ملفاً فارغاً — إعادة المحاولة بنسخة أخرى من الفيديو");
+        else failJob(job, "أعاد الموقع المصدر ملفاً فارغاً — جرّب جودة أو صيغة أخرى");
+        return;
+      }
       finishJob(job, stderrTail)
         .catch((e) => {
           console.error(`[job ${job.jobId}] finish:`, e?.message || e);
