@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────
 import crypto from "crypto";
 import { assertUrl, queueDownload } from "./ytdlpService.js";
+import { askHome, homeOnline, prefersHome } from "./homeLink.js";
 import { db } from "./db.js";
 
 const schedules = new Map();
@@ -115,12 +116,28 @@ function arm(rec) {
   rec.timer.unref?.();
 }
 
+/** يبدأ التنزيل حيث يعمل: الخادم المنزلي للمواقع التي تحجب الاستضافة، وإلا هنا. */
+function start(rec) {
+  if (homeOnline() && prefersHome(rec.url)) return startAtHome(rec);
+  // نمرّر معرّف تبويب الضيف حتى يستطيع صاحبه متابعة المهمة الناتجة فقط.
+  return queueDownload(rec.url, { ...rec.options, userId: rec.userId || null });
+}
+
+async function startAtHome(rec) {
+  const { status, body } = await askHome({
+    method: "POST", path: "/api/download",
+    headers: { "content-type": "application/json", ...(rec.userId ? { "x-guest-id": rec.userId } : {}) },
+    body: JSON.stringify({ ...rec.options, url: rec.url }),
+  });
+  if (!body.jobId) throw Object.assign(schedError(body.error || "تعذّر بدء التحميل المجدول"), { status });
+  return body;
+}
+
 async function fire(rec) {
   rec.status = "running";
   persist(rec.id, { status: "running" });
   try {
-    // نمرّر معرّف تبويب الضيف حتى يستطيع صاحبه متابعة المهمة الناتجة فقط.
-    const job = await queueDownload(rec.url, { ...rec.options, userId: rec.userId || null });
+    const job = await start(rec);
     rec.jobId = job.jobId;
     rec.status = "done";
     persist(rec.id, { status: "done", jobId: job.jobId });

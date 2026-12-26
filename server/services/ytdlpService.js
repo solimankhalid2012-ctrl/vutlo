@@ -15,6 +15,7 @@ import path from "path";
 import { videoToGif, FFMPEG, clampGifArgs } from "./ffmpegService.js";
 import { DOWNLOAD_DIR } from "./paths.js";
 import { findJobMedia, isJunkMedia, removeJobFiles } from "./jobFiles.js";
+import { IS_HOME } from "./homeLink.js";
 import { assertSafeHttpUrl } from "../config/ssrfGuard.js";
 import { getSsrfProxyUrl } from "../config/ssrfProxy.js";
 
@@ -563,7 +564,8 @@ export async function queueDownload(url, opts = {}) {
   if (activeCount >= MAX_CONCURRENT && waiting.length >= MAX_WAITING)
     throw httpError(503, "الطابور ممتلئ — جرّب بعد قليل");
   // المعرّف هو السرّ الوحيد لرابط /files العام ⇒ عشوائية تعمية لا Math.random.
-  const jobId = `job_${Date.now().toString(36)}_${crypto.randomBytes(9).toString("hex")}`;
+  // علامة h: مهمة على الخادم المنزلي، فيعرف الموقع أين يسأل عنها (homeLink.js)
+  const jobId = `job_${IS_HOME ? "h" : ""}${Date.now().toString(36)}_${crypto.randomBytes(9).toString("hex")}`;
   const args = buildYtdlpArgs(jobId, opts);
   const job = {
     jobId, url: safe, status: "queued", stage: "queued", progress: 0,

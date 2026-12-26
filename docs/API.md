@@ -161,6 +161,15 @@ POST /api/bot/whatsapp   # header: X-Hub-Signature-256 (يتطلب WHATSAPP_APP_
 كلا البوتين يردّ `200` فوراً ثم يعالج الرسالة، ويرسل رابط الملف تلقائياً عند الانتهاء
 (الرابط المطلق من `PUBLIC_URL` ثم `VITE_SITE_URL`). كلاهما يحتاج HTTPS عاماً.
 
+## 11) الخادم المنزلي (داخلي)
+
+```http
+GET  /api/helper/next       # الجهاز ينتظر طلباً (204 بعد 25 ثانية)
+POST /api/helper/reply/:id  # رد الجهاز على دفعات
+```
+يتطلبان `X-Helper-Time` و`X-Helper-Signature` (Ed25519). مهام الجهاز معرّفها يبدأ بـ`job_h`،
+و`GET /api/health` يعيد `home: true` أثناء اتصاله.
+
 ## أخطاء
 
 ```json

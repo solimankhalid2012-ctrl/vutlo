@@ -29,6 +29,7 @@ import { verifyWhatsappWebhook, handleWhatsappUpdate } from "./services/whatsapp
 import { validateEmail } from "./config/passwords.js";
 import { telegramWebhookOk, whatsappPostOk } from "./config/webhooks.js";
 import { localizeErrors } from "./middleware/localize.js";
+import { IS_HOME, homeRoutes, homeGateway, homeOnline, rememberHome, forwardHome } from "./services/homeLink.js";
 import { ipKey, loginKey } from "./config/rateKeys.js";
 import { fairLimiter, LIMITS } from "./config/limits.js";
 import { startRetention } from "./services/retention.js";
@@ -122,6 +123,9 @@ app.use(cors({
   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
 }));
 
+// الخادم المنزلي: قبل حدود الزوار (طلباته موقّعة) وقبل express.json (ردوده بايتات)
+app.use("/api", homeRoutes);
+
 // رسائل الخطأ بلغة الواجهة (X-Lang) — العربية هي الأصل
 app.use("/api", localizeErrors);
 
@@ -187,6 +191,17 @@ app.use(
   heavyLimiter,
 );
 
+// بعد الحدود: ما تحجبه الاستضافة يُنفَّذ على الخادم المنزلي إن كان متصلاً
+app.use(homeGateway);
+
+/** رفضه المصدر من هنا؟ نجرّب المنزل، ونتذكر ذلك لبقية طلبات الرابط نفسه. */
+function retryAtHome(req, res, error, startedAt) {
+  if (!homeOnline() || ![422, 504].includes(error?.status) || Date.now() - startedAt > 60_000) return false;
+  rememberHome(req.body?.url);
+  forwardHome(req, res);
+  return true;
+}
+
 //نموذج التواصل: حد منفصل (spam)
 const contactLimiter = fairLimiter({ windowMs: 60 * 60_000, max: LIMITS.contactPerHour, message: "رسائل كثيرة — جرّب لاحقاً" });
 
@@ -195,11 +210,13 @@ const clientErrorLimiter = fairLimiter({ windowMs: 10 * 60_000, max: LIMITS.clie
 
 // ── POST /api/info — معاينة الفيديو ──
 app.post("/api/info", async (req, res) => {
+  const startedAt = Date.now();
   try {
     // لا نسجّل روابط المستخدمين في قاعدة مركزية: السجل محلي في المتصفح فقط.
     const info = await getVideoInfo(req.body?.url);
     res.json(info);
   } catch (e) {
+    if (retryAtHome(req, res, e, startedAt)) return;
     console.error("[info]", e.message);
     res.status(e.status || 422).json({ error: publicError(e, "تعذّر تحليل الرابط — تأكد أنه عام وغير محمي") });
   }
@@ -281,9 +298,11 @@ app.post("/api/save-desktop", saveDesktopLimiter, (req, res) => {
 
 // ── POST /api/playlist — معلومات قائمة تشغيل/قناة ──
 app.post("/api/playlist", async (req, res) => {
+  const startedAt = Date.now();
   try {
     res.json(await getPlaylist(req.body?.url));
   } catch (e) {
+    if (retryAtHome(req, res, e, startedAt)) return;
     console.error("[playlist]", e.message);
     res.status(e.status || 422).json({ error: publicError(e, "تعذّر قراءة القائمة") });
   }
@@ -448,6 +467,7 @@ app.get("/api/health", (req, res) => {
     db: db.mode(),
     ytdlp: ytdlpHealth(),
     desktopSave: desktopSaveAllowed(req.ip),
+    home: homeOnline(),
     queue: queueDepth(),
     ffmpeg: ffmpegDepth(),
   });
@@ -587,3 +607,5 @@ async function shutdown(signal) {
   process.exit(0);
 }
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => shutdown(signal));
+// الخادم المنزلي ابن لـscripts/home-helper.mjs: لا يبقى يعمل وحده بعد إغلاقه
+if (IS_HOME && process.send) process.on("disconnect", () => shutdown("disconnect"));
