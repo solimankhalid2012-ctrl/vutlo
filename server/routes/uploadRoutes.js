@@ -95,6 +95,7 @@ uploadApiRoutes.post(
       if (status >= 500) console.error("[upload]", e.message);
       res.status(status).json({
         error: e.expose ? e.message : "تعذّر حفظ الملف",
+        ...(e.messages ? { errors: e.messages } : {}), // نفس السبب بلغتي الواجهة
         ...(e.report ? { scan: { score: e.report.score, verdict: e.report.verdict, reasons: e.report.reasons, detected: e.report.detected } } : {}),
       });
     }
@@ -150,7 +151,7 @@ export const uploadPublicRoutes = express.Router();
 uploadPublicRoutes.get("/u/:id", (req, res) => {
   const rec = getUpload(req.params.id);
   if (!rec) return res.status(404).json({ error: "الملف غير موجود" });
-  //أي امتدادلم نتحقّق منه لا يُقدَّم أبداً (حتى لو كُتب على القرص يدوياً)
+  // أي امتداد لم نتحقّق منه لا يُقدَّم أبداً (حتى لو كُتب على القرص يدوياً)
   if (!isSafeToServe(rec.ext)) return res.status(415).json({ error: "هذا النوع لا يُقدَّم" });
   //SEC-13: لا تُعاد ترويسات التخزين إلا بعد التحقّق من الامتداد، والنوع
   // نفسه يُشتق من المحتوى (safeServeMime) لا من ترويسة الرفاع.
@@ -160,7 +161,7 @@ uploadPublicRoutes.get("/u/:id", (req, res) => {
 });
 
 /** أي مسار تحت /u/ لا يطابق /u/:id ⇒ 404 JSON لا صفحة SPA (الواجهة
- *  كانت تخدم index.html لـ/u/ فيبدو الرابط_public حيّاً وهو ميت) */
+ *  كانت تخدم index.html لـ/u/ فيبدو الرابط حيّاً وهو ميت) */
 uploadPublicRoutes.use("/u", (req, res) => res.status(404).json({ error: "رابط غير صالح" }));
 
 /** نفس قائمة canHost لكن كمحوّل خام بلا تقرير (للعرض) */

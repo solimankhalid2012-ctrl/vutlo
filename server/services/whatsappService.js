@@ -1,14 +1,15 @@
 // ─────────────────────────────────────────────
 // whatsappService — تكامل WhatsApp (Cloud API الرسمية)
-// الإعداد: WHATSAPP_TOKEN + WHATSAPP_PHONE_ID في .env
+// الإعداد: WHATSAPP_TOKEN + WHATSAPP_PHONE_ID + WHATSAPP_APP_SECRET في .env
 // Webhook verify: GET /api/bot/whatsapp?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
-// استقبال: POST /api/bot/whatsapp?hub.verify_token=... (نفس التوكن — Meta لا يوقّع الطلبات)
+// استقبال: POST /api/bot/whatsapp موقّع في X-Hub-Signature-256 (config/webhooks.js)
 // docs: https://developers.facebook.com/docs/whatsapp/cloud-api
 //
 //كان التوكن الافتراضي "vutlo-verify" قيمة معروفة ⇒ أي شخص كان يتحقق
 //   من الـwebhook. الآن لا قيمة افتراضية إطلاقاً + مقارنة ثابتة الزمن.
 // ─────────────────────────────────────────────
-import { getVideoInfo, queueDownload } from "./ytdlpService.js";
+import { getVideoInfo, queueDownload, waitForJob } from "./ytdlpService.js";
+import { publicUrl } from "../config/publicUrl.js";
 import { safeEqual } from "../config/passwords.js";
 import { safeJson } from "../config/safeJson.js";
 
@@ -38,7 +39,7 @@ async function wa(to, text) {
   return safeJson(r);
 }
 
-const say = (to, text) => wa(to, text).catch(() => {});
+const say = (to, text) => wa(to, text).catch((e) => console.error("[whatsapp] send:", e?.message || e));
 
 const chatAllowed = (id) => ALLOWED.size === 0 || ALLOWED.has(String(id).replace(/^\+/, ""));
 
@@ -67,12 +68,6 @@ export function verifyWhatsappWebhook(query) {
   return { ok: true, challenge: ch };
 }
 
-/** POST — نفس التوكن (query) لأن Meta لا ترسل توقيعاً على الطلبات */
-export function whatsappPostAllowed(query) {
-  if (!VERIFY) return false;
-  return safeEqual(String(query?.["hub.verify_token"] ?? ""), VERIFY);
-}
-
 export async function handleWhatsappUpdate(body) {
   const msg = body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
   if (!msg?.text?.body) return { ok: true, ignored: true };
@@ -80,7 +75,7 @@ export async function handleWhatsappUpdate(body) {
   const text = msg.text.body.trim();
 
   if (!chatAllowed(from)) {
-    await say(from, "هذا البوت مغلق حالياً — تواصل عبر support@vutlo.com");
+    await say(from, "هذا البوت غير متاح لهذا الرقم.");
     return { ok: true, blocked: true };
   }
   if (!withinLimit(from)) {
@@ -98,7 +93,13 @@ export async function handleWhatsappUpdate(body) {
   try {
     const info = await getVideoInfo(link);
     const job = await queueDownload(link, { quality: "720p", format: "mp4" });
-    await say(from, `${info.title}\n${info.duration}\nبدأ التحميل (مهمة ${job.jobId})`);
+    await say(from, `${info.title}\n${info.duration}\nبدأ التحميل — سأرسل الرابط فور انتهائه.`);
+    // كان البوت يتوقف هنا فلا يستلم المستخدم أي رابط إطلاقاً
+    waitForJob(job.jobId).then((j) => {
+      if (j?.status === "done") return say(from, `انتهى التحميل: ${publicUrl(j.fileUrl)}\nالرابط مؤقت — نزّل الملف خلال 6 ساعات.`);
+      if (j?.status === "error") return say(from, `فشل التحميل: ${j.error || "جرّب رابطاً آخر."}`);
+      return null;
+    });
     return { ok: true, jobId: job.jobId };
   } catch (e) {
     console.error("[whatsapp]", e?.message || e);

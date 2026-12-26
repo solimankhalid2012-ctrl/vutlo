@@ -54,7 +54,7 @@ export function isBlockedIPv4(ip) {
   return (
     a === 0 ||
     a === 10 ||
-    (a === 100 && b === 64) ||                                   // 100.64.0.0/10 CGNAT
+    (a === 100 && b >= 64 && b <= 127) ||                        // 100.64.0.0/10 CGNAT (وميتاداتا 100.100.100.200)
     a === 127 ||
     (a === 169 && b === 254) ||                                  // link-local (تشمل الميتاداتا)
     (a === 172 && b >= 16 && b <= 31) ||                         // 172.16.0.0/12
@@ -91,7 +91,7 @@ export function isBlockedIPv6(ip) {
   }
   const first = parseInt(lower.split(":")[0], 16);
   if (!Number.isFinite(first)) return true;
-  if (first >= 0xfe80 && first <= 0xfebf) return true; // fe80::/10
+  if (first >= 0xfe80 && first <= 0xfeff) return true; // fe80::/10 + fec0::/10 (site-local)
   if (first >= 0xfc00 && first <= 0xfdff) return true; // fc00::/7
   if (first >= 0xff00) return true;                     // ff00::/8 multicast
   if (lower.startsWith("2001:db8")) return true;        // documentation
@@ -164,7 +164,8 @@ export async function assertSafeTarget(raw, lookup = lookupAll) {
     const bad = addr.includes(":") ? isBlockedIPv6(addr) : isBlockedIPv4(addr);
     if (bad) throw new SsrfError("النطاق يشير إلى عنوان داخلي — ممنوع");
   }
-  return { url: u, host, addresses };
+  // الصيغة المُوحّدة لا النص الخام: ما فُحص هنا هو نفسه ما يصل إلى yt-dlp.
+  return { url: parsed.href, host, addresses };
 }
 
 /** الواجهة القديمة: الرابط المقبول كما هو (تبقى متوافقة مع كل المتصلين). */

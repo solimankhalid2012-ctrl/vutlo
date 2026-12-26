@@ -12,6 +12,7 @@
 // بعد التحقق المحلي، فلا تُفقد ميزة تجاوز حظر مزوّد الاستضافة.
 // ─────────────────────────────────────────────
 import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 import tls from "node:tls";
 import crypto from "node:crypto";
@@ -60,26 +61,89 @@ function deny(sink, code = 403, text = "Forbidden") {
   }
 }
 
+const CONNECT_TIMEOUT_MS = 10_000;
+
+/** ينتظر جاهزية المقبس بمهلة، ويُبقي معالج خطأ دائماً (خطأ بلا مستمع يُسقط العملية). */
+async function ready(socket, event) {
+  socket.on("error", () => {});
+  const timer = setTimeout(() => socket.destroy(new Error("connect timeout")), CONNECT_TIMEOUT_MS);
+  try {
+    await once(socket, event);
+    return socket;
+  } catch (e) {
+    socket.destroy();
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** فتح اتصال بالمضيف المُتحقَّق منه (أو بالوكيل الأعلى)، مع تثبيت IP. */
 async function connectUpstream({ host, port, addresses }) {
   const up = upstream();
   if (up) {
-    const upPort = Number(up.port) || (up.protocol === "https:" ? 443 : 80);
-    const opts = { host: up.hostname, port: upPort, servername: up.hostname };
-    const socket = up.protocol === "https:" ? tls.connect(opts) : net.connect(opts);
-    await once(socket, up.protocol === "https:" ? "secureConnect" : "connect");
-    socket.on("error", () => {});
+    const secure = up.protocol === "https:";
+    const opts = { host: up.hostname, port: Number(up.port) || (secure ? 443 : 80), servername: up.hostname };
+    const socket = await ready(secure ? tls.connect(opts) : net.connect(opts), secure ? "secureConnect" : "connect");
     return { socket, viaProxy: true };
   }
-  const pinned = addresses?.[0] || host;
-  const socket = net.connect({ host: pinned, port, family: net.isIP(pinned) === 6 ? 6 : 4 });
-  await once(socket, "connect");
-  socket.on("error", () => {});
-  return { socket, viaProxy: false };
+  // نجرّب كل العناوين المُتحقَّق منها: أولها قد يكون IPv6 على خادم بلا مسار IPv6.
+  let lastError;
+  for (const address of addresses?.length ? addresses : [host]) {
+    try {
+      return { socket: await ready(net.connect({ host: address, port }), "connect"), viaProxy: false };
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
 }
 
+/** ربط المقبسين: موت أحدهما يُنهي الآخر، وإلا بقي yt-dlp ينتظر نفقاً ميتاً. */
+function tunnel(a, b) {
+  for (const [from, to] of [[a, b], [b, a]]) {
+    from.on("error", () => to.destroy());
+    from.on("close", () => to.destroy());
+    from.pipe(to);
+  }
+  a.resume();
+}
+
+/** يطلب نفقاً من الوكيل الأعلى ويعيد أي بايتات وصلت بعد ترويسة الرد. */
+function openProxyTunnel(socket, authority, up) {
+  const auth = authHeaders(up)["Proxy-Authorization"];
+  const lines = [`CONNECT ${authority} HTTP/1.1`, `Host: ${authority}`, ...(auth ? [`Proxy-Authorization: ${auth}`] : [])];
+  return new Promise((resolve, reject) => {
+    let buf = Buffer.alloc(0);
+    const fail = (message) => { socket.destroy(); reject(new Error(message)); };
+    const timer = setTimeout(() => fail("upstream proxy timeout"), CONNECT_TIMEOUT_MS);
+    const onData = (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      const end = buf.indexOf("\r\n\r\n");
+      if (end === -1) {
+        if (buf.length > 16_384) { clearTimeout(timer); fail("upstream proxy header too large"); }
+        return;
+      }
+      clearTimeout(timer);
+      socket.off("data", onData);
+      socket.pause();
+      if (/^HTTP\/1\.[01] 2\d\d/.test(buf.toString("latin1", 0, end))) resolve(buf.subarray(end + 4));
+      else fail("upstream proxy refused");
+    };
+    socket.once("close", () => { clearTimeout(timer); reject(new Error("upstream proxy closed")); });
+    socket.on("data", onData);
+    socket.write(`${lines.join("\r\n")}\r\n\r\n`);
+  });
+}
+
+/** 403 لما يمنعه الحارس فقط؛ تعذّر الاتصال 502 — وإلا فسّره yt-dlp كحجب من الموقع. */
+const failureCode = (e) => (e instanceof SsrfError ? [403, "Forbidden"] : [502, "Bad Gateway"]);
+
 /** CONNECT (HTTPS): نتحقّق ثم نثبّت الاتصال ونمرّر TLS كما هو. */
-async function handleConnect(req, clientSocket, { validate }) {
+async function handleConnect(req, clientSocket, head, { validate }) {
+  // بعد CONNECT يسلّمنا http المقبس بلا معالج خطأ: قطع yt-dlp للاتصال (إلغاء
+  // مهمة مثلاً) كان يرمي uncaughtException في الخادم كله.
+  clientSocket.on("error", () => {});
   clientSocket.pause();
   try {
     const authority = String(req.url || "");
@@ -88,35 +152,15 @@ async function handleConnect(req, clientSocket, { validate }) {
     const checked = await validate(`https://${authority}/`);
     const host = checked.host || authority.split(":")[0].replace(/^\[|\]$/g, "");
     const port = Number(authority.slice(authority.lastIndexOf(":") + 1)) || 443;
-    const up = upstream();
     const { socket, viaProxy } = await connectUpstream({ host, port, addresses: checked.addresses });
-
-    if (viaProxy) {
-      const auth = authHeaders(up)["Proxy-Authorization"] || "";
-      socket.write(`CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n${auth}\r\n\r\n`);
-      const head = await new Promise((resolve, reject) => {
-        let buf = "";
-        const onData = (chunk) => {
-          buf += chunk.toString("latin1");
-          const end = buf.indexOf("\r\n\r\n");
-          if (end === -1) return;
-          socket.off("data", onData);
-          if (/^HTTP\/1\.[01] 2\d\d/.test(buf)) resolve(buf.slice(end + 4));
-          else reject(new SsrfError("رفض الوكيل الأعلى للاتصال"));
-        };
-        socket.once("error", reject);
-        socket.on("data", onData);
-      });
-      clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head) clientSocket.write(head);
-    } else {
-      clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-    }
-    clientSocket.pipe(socket);
-    socket.pipe(clientSocket);
-    clientSocket.resume();
-  } catch {
-    deny(clientSocket);
+    const early = viaProxy ? await openProxyTunnel(socket, authority, upstream()) : null;
+    if (clientSocket.destroyed) { socket.destroy(); return; }
+    clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+    if (early?.length) clientSocket.write(early);
+    if (head?.length) socket.write(head);
+    tunnel(clientSocket, socket);
+  } catch (e) {
+    deny(clientSocket, ...failureCode(e));
   }
 }
 
@@ -136,10 +180,11 @@ async function handleRequest(req, res, { validate }) {
     delete headers["keep-alive"];
     Object.assign(headers, authHeaders(up));    // كوكيل المشغّل إن وُجد
 
+    const secureProxy = up?.protocol === "https:";
     const opts = up
       ? {
           host: up.hostname,
-          port: Number(up.port) || 80,
+          port: Number(up.port) || (secureProxy ? 443 : 80),
           method: req.method,
           path: target.href,
           headers,
@@ -154,17 +199,24 @@ async function handleRequest(req, res, { validate }) {
           family: net.isIP(pinned) === 6 ? 6 : 4,
           agent: false,
         };
-    const proxyReq = http.request(opts, (proxyRes) => {
+    const proxyReq = (secureProxy ? https : http).request(opts, (proxyRes) => {
       const out = { ...proxyRes.headers };
       delete out["connection"];
       delete out["keep-alive"];
       res.writeHead(proxyRes.statusCode || 502, out);
+      // انقطاع المصدر وسط الملف: إنهاء عادي هنا يجعل الملف المبتور يبدو كاملاً
+      proxyRes.on("error", () => res.destroy());
       proxyRes.pipe(res);
     });
-    proxyReq.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    proxyReq.on("error", () => {
+      if (res.headersSent) { res.destroy(); return; }
+      res.writeHead(502);
+      res.end();
+    });
+    res.on("close", () => proxyReq.destroy()); // yt-dlp قطع ⇒ لا نكمل السحب
     req.pipe(proxyReq);
-  } catch {
-    if (!res.headersSent) res.writeHead(403);
+  } catch (e) {
+    if (!res.headersSent) res.writeHead(failureCode(e)[0]);
     res.end();
   }
 }
@@ -175,9 +227,9 @@ export function createSsrfProxy({ validate = assertSafeTarget } = {}) {
     if (!authorized(req)) return deny(res);
     handleRequest(req, res, { validate });
   });
-  server.on("connect", (req, clientSocket) => {
+  server.on("connect", (req, clientSocket, head) => {
     if (!authorized(req)) return deny(clientSocket);
-    handleConnect(req, clientSocket, { validate });
+    handleConnect(req, clientSocket, head, { validate });
   });
   return server;
 }

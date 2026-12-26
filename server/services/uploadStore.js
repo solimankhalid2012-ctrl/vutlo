@@ -104,7 +104,7 @@ export function saveUpload({ name, bytes, contentType: _contentType = "", userId
 
   //خطير ⇒ لا يُكتب على القرص إطلاقاً (الامتداد الخطر أو المحتوى التنفيذي)
   const host = canHost(clean, report);
-  if (!host.ok) throw blocked(host.reason, report, host.code || 415);
+  if (!host.ok) throw blocked(host.reason, report, 415);
 
   const id = newId();
   const file = `${id}${diskExt(clean, report)}`;
@@ -158,8 +158,11 @@ export function serveHeaders(meta) {
   const mime = safeServeMime(meta);
   return {
     "Content-Type": mime,
-    "Content-Disposition": `${inlineMime(mime) ? "inline" : "attachment"}; filename="${asciiName(meta.name)}"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
+    "Content-Disposition": `${inlineMime(mime) ? "inline" : "attachment"}; filename="${asciiName(meta.name)}"; filename*=UTF-8''${rfc5987(meta.name)}`,
     "X-Content-Type-Options": "nosniff",
+    // الرابط صُنع ليُضمَّن في مواقع أخرى (<img>/<video>)؛ سياسة الموقع العامة
+    // same-site كانت تجعل كود التضمين الذي نعرضه للمستخدم صورة مكسورة.
+    "Cross-Origin-Resource-Policy": "cross-origin",
     "Content-Security-Policy": "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'",
     // الرابط مؤقت بمدة UPLOAD_TTL_HOURS ⇒ لا نعلن أنّه غير قابل للتغيير
     "Cache-Control": "private, max-age=3600",
@@ -169,6 +172,13 @@ export function serveHeaders(meta) {
 /** اسم ASCII آمن لترويسة Content-Disposition (المتصفحات القديمة لا تفهم UTF-8) */
 function asciiName(name) {
   return String(name || "file").replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_").slice(0, 80) || "file";
+}
+
+/** ترميز RFC 5987: محارف مثل ' و( و) تكسر filename* إن تُركت، ونصف زوج
+ *  Unicode منفرد يجعل encodeURIComponent يرمي فيفشل الرابط كله. */
+function rfc5987(name) {
+  const text = String(name || "file").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "_");
+  return encodeURIComponent(text).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
 /** رابط GIF مشتق من ملف مرفوع: يُخزَّن بنفس الآلية فيأخذ رابطاً دائماً */
@@ -197,35 +207,43 @@ export function deleteUpload(id) {
   return removed;
 }
 
-/** حذف كل ملفات مستخدم عند طلب حذف الحساب. */
-export function deleteUploadsForUser(userId) {
-  if (!userId) return { removed: 0 };
-  ensureUploadDir();
-  let removed = 0;
-  for (const name of fs.readdirSync(UPLOAD_DIR)) {
-    if (!/^[A-Za-z0-9_-]{8,24}\.meta\.json$/.test(name)) continue;
-    try {
-      const meta = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, name), "utf8"));
-      if (meta?.userId && meta.userId === userId) removed += deleteUpload(meta.id);
-    } catch { /* بيانات تالفة: نتخطّاها */ }
-  }
-  return { removed };
-}
+const ORPHAN_TTL_MS = 60 * 60_000;
 
-/** حذف الملفات المرفوعة التي تجاوزت مدة الاستبقاء المسموحة. */
+/** حذف الملفات المرفوعة التي تجاوزت مدة الاستبقاء المسموحة، والبقايا اليتيمة. */
 export function pruneExpiredUploads(now = Date.now(), ttlMs = 7 * 86400_000) {
   ensureUploadDir();
   let removed = 0;
   let bytes = 0;
-  for (const name of fs.readdirSync(UPLOAD_DIR)) {
-    if (!/^[A-Za-z0-9_-]{8,24}\.meta\.json$/.test(name)) continue;
+  const names = fs.readdirSync(UPLOAD_DIR);
+  const isMeta = (name) => /^[A-Za-z0-9_-]{8,24}\.meta\.json$/.test(name);
+  const drop = (name, maxAge) => {
+    const full = path.join(UPLOAD_DIR, name);
     try {
-      const meta = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, name), "utf8"));
-      const created = Date.parse(meta?.createdAt || "") || 0;
-      if (!created || now - created <= ttlMs) continue;
-      bytes += Number(meta.size) || 0;
-      removed += deleteUpload(meta.id);
-    } catch { /* بيانات تالفة: نتخطّاها */ }
+      const st = fs.statSync(full);
+      if (!st.isFile() || now - st.mtimeMs <= maxAge) return;
+      fs.unlinkSync(full);
+      removed += 1;
+      bytes += st.size;
+    } catch { /* حذفه غيرنا أو مقفل */ }
+  };
+  for (const name of names) {
+    if (!isMeta(name)) continue;
+    let meta = null;
+    try { meta = JSON.parse(fs.readFileSync(path.join(UPLOAD_DIR, name), "utf8")); } catch { /* تالف */ }
+    const created = Date.parse(meta?.createdAt || "") || 0;
+    // بيانات تالفة أو بلا تاريخ: العمر من القرص، وإلا بقيت (وملفها) للأبد
+    if (!created) { drop(name, ttlMs); continue; }
+    if (now - created <= ttlMs) continue;
+    bytes += Number(meta.size) || 0;
+    removed += deleteUpload(name.slice(0, -".meta.json".length));
+  }
+  // انهيار بين كتابة الملف وبياناته، أو أثناء تحويل GIF، يترك ملفات بلا مالك
+  // لا يصلها أي رابط ولا يحذفها المسار أعلاه.
+  const owned = new Set(names.filter(isMeta).map((name) => name.slice(0, -".meta.json".length)));
+  for (const name of names) {
+    if (isMeta(name)) continue;
+    if (/^\.gif(src|palette)_/.test(name)) drop(name, ORPHAN_TTL_MS);
+    else if (/^[A-Za-z0-9_-]{8,24}(\.[A-Za-z0-9]+)?$/.test(name) && !owned.has(name.split(".")[0])) drop(name, ORPHAN_TTL_MS);
   }
   return { removed, bytes };
 }
@@ -237,8 +255,10 @@ function badRequest(message, status = 400) {
   e.expose = true;
   return e;
 }
-function blocked(message, report, status = 415) {
-  const e = badRequest(message, status);
+/** reason من الماسح كائن { ar, en }؛ تمريره كما هو إلى Error كان يعطي «[object Object]». */
+function blocked(reason, report, status = 415) {
+  const e = badRequest(reason?.ar || String(reason), status);
+  e.messages = typeof reason === "object" ? reason : null;
   e.report = report;
   return e;
 }

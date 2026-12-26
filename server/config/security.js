@@ -87,19 +87,10 @@ export const ADMIN_JWT_SECRET = adminSecretRaw || JWT_SECRET;
 const passHash = (process.env.ADMIN_PASS_HASH || "").trim();
 const passPlain = process.env.ADMIN_PASS || "";
 
-if (isProd) {
-  if (!passHash && !passPlain) {
-    throw new Error("[security] حدّد ADMIN_PASS_HASH (مفضّل) أو ADMIN_PASS في .env للإنتاج.");
-  }
-  if (passPlain && passPlain.length < 8) {
-    throw new Error("[security] ADMIN_PASS قصير جداً (8 أحرف على الأقل) للإنتاج.");
-  }
-  if (passPlain.toLowerCase() === "admin123") {
-    throw new Error("[security] ADMIN_PASS الافتراضي 'admin123' مرفوض في الإنتاج.");
-  }
-  if (passHash && !passHash.startsWith("scrypt$") && !passHash.startsWith("vv:")) {
-    throw new Error("[security] صيغة ADMIN_PASS_HASH غير صالحة (المتوقع scrypt$... أو قديمة vv:...).");
-  }
+// verifyAdminPassword يرفض الكلمة الصريحة في الإنتاج، فقبولها هنا كان يعني
+// إقلاعاً ناجحاً ولوحة إدارة لا يمكن دخولها. نشترط الهاش من البداية.
+if (isProd && !passHash.startsWith("scrypt$")) {
+  throw new Error("[security] ADMIN_PASS_HASH مطلوب في الإنتاج بصيغة scrypt$… (راجع .env.example لتوليده).");
 }
 
 export const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -111,6 +102,8 @@ export const PROD = isProd;
 export const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 export const TELEGRAM_WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET || "";
 export const WHATSAPP_VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || "";
+/** App Secret من لوحة Meta — يوقّع كل رسالة واردة في X-Hub-Signature-256 */
+export const WHATSAPP_APP_SECRET = process.env.WHATSAPP_APP_SECRET || "";
 
 /** قائمة الأسرار الضعيفة — للاختبارات */
 export const isWeakSecret = isWeak;
@@ -124,14 +117,13 @@ export function securityReport() {
   const weak = [];
   if (isWeak(process.env.JWT_SECRET)) weak.push("JWT_SECRET");
   if (isWeak(adminSecretRaw)) weak.push("ADMIN_JWT_SECRET (مستقل)");
-  if (!ADMIN_PASS_HASH && (!ADMIN_PASS_PLAIN || ADMIN_PASS_PLAIN.length < 8)) weak.push("ADMIN_PASS");
-  if (!TELEGRAM_TOKEN) weak.push("TELEGRAM_BOT_TOKEN");
-  if (!WHATSAPP_VERIFY_TOKEN) weak.push("WHATSAPP_VERIFY_TOKEN");
+  if (!ADMIN_EMAIL) weak.push("ADMIN_EMAIL (دخول اللوحة معطّل)");
+  if (!ADMIN_PASS_HASH && (!ADMIN_PASS_PLAIN || ADMIN_PASS_PLAIN.length < 8)) weak.push("ADMIN_PASS_HASH");
   if (weak.length) {
-    console.warn(
-      `[security] عناصر ضعيفة/ناقصة: ${weak.join(", ")}\n` +
-      `          في الإنتاج تُرفض تماماً. راجع SECURITY.md.`
-    );
+    console.warn(`[security] عناصر ضعيفة/ناقصة: ${weak.join(", ")} — راجع SECURITY.md قبل النشر.`);
   }
+  // البوتات اختيارية: غيابها ليس ضعفاً أمنياً، والـwebhook مغلق بدونها
+  const off = [!TELEGRAM_TOKEN && "Telegram", !WHATSAPP_VERIFY_TOKEN && "WhatsApp"].filter(Boolean);
+  if (off.length) console.info(`[bots] غير مُعدّة (اختيارية): ${off.join(", ")}`);
   return weak;
 }

@@ -44,15 +44,25 @@ export function desktopDir(env = process.env) {
 }
 
 /**
- * معرّف المهمة المستخرجة من اسم ملف داخل مجلد التنزيل.
- * الملفات: job_<id>.<ext> ثم بعد الأدوات: _converted / _compressed / _palette / .gif
+ * هل يُسمح بالحفظ على سطح مكتب *هذا* الجهاز؟
+ * الميزة منطقية فقط حين يعمل الخادم على جهاز المستخدم نفسه. على استضافة
+ * (Render/VPS) كانت تكتب نسخاً على قرص الخادم لا يراها أحد ولا تُنظَّف.
+ * DESKTOP_SAVE=1 يفعّلها في الإنتاج المحلي (خدمة Windows)، و0 يعطّلها دائماً.
+ */
+export function desktopSaveAllowed(ip, env = process.env) {
+  const flag = String(env.DESKTOP_SAVE || "").trim();
+  if (flag === "0" || (env.NODE_ENV === "production" && flag !== "1")) return false;
+  return /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/.test(String(ip || ""));
+}
+
+/**
+ * معرّف المهمة المستخرج من اسم ملف داخل مجلد التنزيل.
+ * الملفات: job_<وقت>_<عشوائي>.<ext> ثم لواحق الأدوات (_converted، _480_12.gif…)
  * مثال: job_abc123_x_converted.mp3 ⇒ job_abc123_x
  */
 export function jobIdFromFileName(fileName) {
-  const base = path.basename(String(fileName || ""))
-    .replace(/\.[^.]+$/, "")            // امتداد
-    .replace(/(_converted|_compressed|_palette)$/, ""); // لواحق الأدوات
-  return /^job_[A-Za-z0-9]+(?:_[A-Za-z0-9]+)?$/.test(base) ? base : null;
+  const m = /^(job_[A-Za-z0-9]+_[A-Za-z0-9]+)(?=[_.])/.exec(path.basename(String(fileName || "")));
+  return m ? m[1] : null;
 }
 
 /** أول اسم متاح في مجلد: file.mp4 ⇒ file (2).mp4 */

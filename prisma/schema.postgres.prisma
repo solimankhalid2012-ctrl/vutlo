@@ -1,6 +1,5 @@
-// Prisma schema — VideoVault Pro
-// افتراضياً SQLite (ملف دائم، بدون تثبيت أي برنامج).
-// للإنتاج بـPostgreSQL: غيّر provider إلى "postgresql" واضبط DATABASE_URL ثم: npx prisma migrate deploy
+// Prisma schema — Vutlo (PostgreSQL للإنتاج؛ النظير المحلي schema.prisma)
+// يُطبَّق عند بدء الحاوية عبر `prisma db push` (انظر Dockerfile).
 
 generator client {
   provider      = "prisma-client-js"

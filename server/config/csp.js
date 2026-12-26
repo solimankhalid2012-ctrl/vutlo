@@ -30,7 +30,7 @@ export function sha256Base64(text) {
  * المتصفح يرفضها بصمت — وهذا بالضبط ما كشفه اختبار csp.test.js.
  */
 export const SCRIPT_DIGESTS = {
-  lang: "oNT7OWkOi8QRFNbp9DA7k2F08BIQf5Uij15lkXgeSc0=", // ضبط lang/dir قبل الرسم
+  lang: "5Z6NYsVKB63wOHKyfIRpOLZwhPzImjRHto6SMHl6EyI=", // ضبط lang/dir قبل الرسم
   jsonld: "N2BWjZidzBhWt+HPWGJbEoja5vnNsyyFdjDMTcj3NrQ=", // JSON-LD (SEO) — يُحدَّث عند تغيير رابط النطاق في index.html
 };
 

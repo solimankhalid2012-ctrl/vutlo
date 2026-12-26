@@ -18,7 +18,8 @@ const r = Router();
 // التوكن هنا وحده: لا يُصدر أي توكن للجمهور.
 r.post("/login", (req, res) => {
   const { email = "", password = "" } = req.body || {};
-  const emailOk = safeEqual(String(email).trim().toLowerCase(), ADMIN_EMAIL);
+  // ADMIN_EMAIL غير مضبوط ⇒ لا دخول (كان البريد الفارغ يطابق القيمة الفارغة)
+  const emailOk = !!ADMIN_EMAIL && safeEqual(String(email).trim().toLowerCase(), ADMIN_EMAIL);
   const passOk = verifyAdminPassword(String(password));
   if (emailOk && passOk) return res.json({ token: signAdmin(ADMIN_EMAIL), email: ADMIN_EMAIL });
   res.status(401).json({ error: "بيانات دخول الأدمن غير صحيحة" });

@@ -8,7 +8,8 @@
 // • قائمة مسموح اختيارية (TELEGRAM_ALLOWED_CHATS) — فارغة = مفتوح للجميع
 // • كل خطأ يُطبع في السجل ويُعاد للمستخدم نص عام (لا تفاصيل داخلية)
 // ─────────────────────────────────────────────
-import { getVideoInfo, queueDownload, getJob } from "./ytdlpService.js";
+import { getVideoInfo, queueDownload, getJob, waitForJob } from "./ytdlpService.js";
+import { publicUrl } from "../config/publicUrl.js";
 import { safeJson } from "../config/safeJson.js";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
@@ -68,7 +69,19 @@ async function tg(method, payload) {
   return safeJson(r);
 }
 
-const say = (chatId, text) => tg("sendMessage", { chat_id: chatId, text }).catch(() => {});
+const say = (chatId, text) =>
+  tg("sendMessage", { chat_id: chatId, text }).catch((e) => console.error("[telegram] send:", e?.message || e));
+
+const describeDone = (j) => `انتهى التحميل: ${publicUrl(j.fileUrl)}\nالرابط مؤقت — نزّل الملف خلال 6 ساعات.`;
+
+/** يرسل الرابط تلقائياً عند الانتهاء بدل مطالبة المستخدم بالاستعلام المتكرر. */
+function notifyWhenDone(jobId, chatId) {
+  waitForJob(jobId).then((j) => {
+    if (j?.status === "done") return say(chatId, describeDone(j));
+    if (j?.status === "error") return say(chatId, `فشل التحميل: ${j.error || "جرّب رابطاً آخر."}`);
+    return null;
+  });
+}
 
 /** معالجة رسالة واردة: /start أو /job <id> أو رابط فيديو */
 export async function handleTelegramUpdate(update) {
@@ -98,14 +111,14 @@ export async function handleTelegramUpdate(update) {
       await say(chatId, "انتهت صلاحية المهمة.");
       return { ok: true };
     }
-    if (j.status === "done") await say(chatId, `انتهى التحميل: ${j.fileUrl || "—"}`);
+    if (j.status === "done") await say(chatId, describeDone(j));
     else if (j.status === "error") await say(chatId, "فشل التحميل — جرّب رابطاً آخر.");
     else await say(chatId, `${Math.round(j.progress || 0)}% — ${j.stage || "downloading"}`);
     return { ok: true };
   }
 
   if (!chatAllowed(chatId)) {
-    await say(chatId, "هذا البوت مغلق حالياً — تواصل عبر support@vutlo.com");
+    await say(chatId, "هذا البوت غير متاح لهذه المحادثة.");
     return { ok: true, blocked: true };
   }
   if (!withinLimit(chatId)) {
@@ -126,8 +139,9 @@ export async function handleTelegramUpdate(update) {
     rememberJob(job.jobId, chatId);
     await say(
       chatId,
-      `${info.title}\nالمدة: ${info.duration}\n${info.uploader || "—"}\n\nبدأ التحميل\nتابع التقدم: /job ${job.jobId}`
+      `${info.title}\nالمدة: ${info.duration}\n${info.uploader || "—"}\n\nبدأ التحميل — سأرسل الرابط هنا فور انتهائه.\nالتقدم الآن: /job ${job.jobId}`
     );
+    notifyWhenDone(job.jobId, chatId);
     return { ok: true, jobId: job.jobId };
   } catch (e) {
     //ما كان خطأً (رابط خاص/محجوب) مفيد للمستخدم، وما كان خطأ داخلياً لا يُكشف

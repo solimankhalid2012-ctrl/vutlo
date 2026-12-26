@@ -238,7 +238,7 @@ describe("سلامة الجداول", () => {
     expect(DANGEROUS_EXTS.has("exe")).toBe(true);
     expect(DANGEROUS_EXTS.has("png")).toBe(false);
     expect(MACRO_EXTS.has("docm")).toBe(true);
-    // لا时应报名出现在两组
+    // لا يجوز أن يظهر الامتداد نفسه في المجموعتين
     const overlap = [...MACRO_EXTS].filter((e) => DANGEROUS_EXTS.has(e));
     expect(overlap).toEqual([]);
   });
