@@ -1,4 +1,4 @@
-// Prisma schema — VideoVault Pro
+// Prisma schema — Vutlo (SQLite للتطوير؛ النظير الإنتاجي schema.postgres.prisma)
 // افتراضياً SQLite (ملف دائم، بدون تثبيت أي برنامج).
 // للإنتاج بـPostgreSQL: غيّر provider إلى "postgresql" واضبط DATABASE_URL ثم: npx prisma migrate deploy
 

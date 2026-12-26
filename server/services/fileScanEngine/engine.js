@@ -18,7 +18,7 @@
 import os from "os";
 import path from "path";
 import fs from "fs";
-import { spawn, spawnSync } from "child_process";
+import { spawn } from "child_process";
 import { fileURLToPath } from "url";
 import { scan as jsScan, safeName } from "../../../shared/fileScan.js";
 
@@ -46,17 +46,11 @@ let cppCaching = null;
 let activeWorkers = 0;
 const waiting = [];
 
-function probeVersion(cmd, args) {
-  try {
-    const r = spawnSync(cmd, args ?? ["--version"], {
-      encoding: "utf8", timeout: 9000, windowsHide: true,
-    });
-    if (r.error || r.status !== 0) return null;
-    const v = String(r.stdout || r.stderr || "").trim();
-    return v || null;
-  } catch {
-    return null;
-  }
+/** كل الأدوات الخارجية بلا حجب: بناء C++ بـspawnSync كان يجمّد الخادم كله
+ *  (كل الزوار) حتى ثلاث دقائق عند أول ملف يُفحص. */
+async function probeVersion(cmd, args) {
+  const r = await spawnJson(cmd, args ?? ["--version"], null, 9000);
+  return r.code === 0 ? (r.stdout || r.stderr).trim() || null : null;
 }
 
 function resolvePython() {
@@ -71,7 +65,7 @@ function resolvePython() {
       { cmd: "python3", extra: [] },
     ].filter(Boolean);
     for (const c of candidates) {
-      if (!probeVersion(c.cmd, [...c.extra, "--version"])) continue;
+      if (!(await probeVersion(c.cmd, [...c.extra, "--version"]))) continue;
       pythonCached = c;
       return c;
     }
@@ -89,25 +83,20 @@ function vswherePath() {
   return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
-function msvcInstallDir() {
+async function msvcInstallDir() {
   const vs = vswherePath();
   if (!vs) return null;
-  try {
-    const r = spawnSync(vs, [
-      "-latest", "-products", "*",
-      "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-      "-property", "installationPath",
-    ], { encoding: "utf8", timeout: 20000, windowsHide: true });
-    const dir = String(r.stdout || "").trim();
-    return dir || null;
-  } catch {
-    return null;
-  }
+  const r = await spawnJson(vs, [
+    "-latest", "-products", "*",
+    "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+    "-property", "installationPath",
+  ], null, 20000);
+  return r.stdout.trim() || null;
 }
 
-function tryBuildMsvc(out) {
+async function tryBuildMsvc(out) {
   try { fs.mkdirSync(CACHE_DIR, { recursive: true }); } catch { /* ignore */ }
-  const dir = msvcInstallDir();
+  const dir = await msvcInstallDir();
   if (!dir) return false;
   const vcvars = path.join(dir, "VC", "Auxiliary", "Build", "vcvars64.bat");
   if (!fs.existsSync(vcvars)) return false;
@@ -126,18 +115,14 @@ function tryBuildMsvc(out) {
   } catch {
     return false;
   }
-  const r = spawnSync("cmd.exe", ["/d", "/c", bat], {
-    encoding: "utf8", timeout: CFG.buildTimeoutMs, windowsHide: true,
-  });
-  return !!r && fs.existsSync(out);
+  const r = await spawnJson("cmd.exe", ["/d", "/c", bat], null, CFG.buildTimeoutMs);
+  return r.code === 0 && fs.existsSync(out);
 }
 
-function tryCompileCxx(compiler, out) {
+async function tryCompileCxx(compiler, out) {
   if (!compiler) return false;
-  const r = spawnSync(compiler, ["-std=c++17", "-O2", "-o", out, CPP_SRC], {
-    encoding: "utf8", timeout: CFG.buildTimeoutMs, windowsHide: true,
-  });
-  return !r.error && fs.existsSync(out);
+  const r = await spawnJson(compiler, ["-std=c++17", "-O2", "-o", out, CPP_SRC], null, CFG.buildTimeoutMs);
+  return r.code === 0 && fs.existsSync(out);
 }
 
 function resolveCpp() {
@@ -153,9 +138,9 @@ function resolveCpp() {
       return out;
     }
     const built =
-      tryBuildMsvc(out) ||
-      tryCompileCxx(CFG.cxx || "g++", out) ||
-      tryCompileCxx("clang++", out);
+      (await tryBuildMsvc(out)) ||
+      (await tryCompileCxx(CFG.cxx || "g++", out)) ||
+      (await tryCompileCxx("clang++", out));
     if (built && fs.existsSync(out)) {
       cppCached = out;
       try {
@@ -202,6 +187,8 @@ function spawnJson(cmd, args, input, timeoutMs) {
       clearTimeout(timer);
       resolve({ code, stdout: out, stderr: err, timedOut });
     };
+    // عملية ماتت قبل قراءة المدخل ⇒ EPIPE على stdin؛ بلا مستمع يصير uncaughtException
+    child.stdin.on("error", () => {});
     child.on("error", () => finish(-1));
     child.on("close", (code) => finish(code == null ? -1 : code));
     if (input != null && input.length) child.stdin.write(input);
@@ -247,7 +234,9 @@ async function runScan({ name, size, head }) {
     fs.writeFileSync(headPath, capped);
 
     let facts = null;
-    const cpp = await pLimit(() => resolveCpp());
+    // نسخة C++ المبنية تجهز فوراً؛ أما أول بناء فلا ينتظره الزائر — تقرير
+    // Python يكفي هذه المرة، والمحرك يلتحق بالفحوص التالية.
+    const cpp = await Promise.race([resolveCpp(), new Promise((r) => setTimeout(r, 150, null))]);
     if (cpp && capped.length > 0) {
       const fr = await pLimit(() =>
         spawnJson(cpp, [headPath, String(capped.length)], null, CFG.cppTimeoutMs)

@@ -16,14 +16,14 @@
   "hero": {
     "title1": "YouTube ve TikTok videoları",
     "titleGreen": "kaynak kalitesiyle (8K'ye kadar)",
-    "title2": "kaynak kalitesinde",
+    "title2": "hesapsız ve reklamsız",
     "subtitle": "YouTube, TikTok, Instagram veya diğer bilinen platformlardan bir bağlantı yapıştırın - 500 ms'den kısa sürede algılama, kaynağın sunduğu kalitede, hesapsız.",
     "placeholder": "Video bağlantısını buraya yapıştır… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Bağlantıyı analiz et",
     "analyzing": "Analiz ediliyor…",
     "tryLabel": "Dene",
     "badge1": "Kaynak kalitesi",
-    "badge2": "Kaynak kalitesi",
+    "badge2": "Kayıt gerekmez",
     "badge3": "Reklamsız",
     "pasteTooltip": "Panodan yapıştır",
     "voiceTooltip": "Sesli arama"
@@ -32,7 +32,7 @@
     "readyTitle": "Video indirilmeye hazır",
     "noWatermark": "Kaynağın sunduğu kalite",
     "detectedIn": "Algılama süresi",
-    "quality": "Kalite seç (YZ en iyisini önerir)",
+    "quality": "Kalite seç (bağlantı hızına göre önerilir)",
     "format": "Biçim seç",
     "downloadBtn": "Şimdi indir",
     "done": "İndirme tamamlandı!",
@@ -135,14 +135,19 @@
     "share": "Paylaş",
     "qr": "QR",
     "copied": "Bağlantı kopyalandı!",
-    "count": "indirme"
+    "count": "indirme",
+    "failed": "Başarısız",
+    "qrFailed": "QR kodu oluşturulamadı — bunun yerine bağlantıyı kopyala"
   },
   "playlist": {
     "title": "Oynatma listesi indirici",
     "subtitle": "Oynatma listesi veya kanal bağlantısı yapıştır — hepsi tek seferde.",
     "videos": "video",
     "all": "Tümünü seç",
-    "none": "Tümünü kaldır"
+    "none": "Tümünü kaldır",
+    "stop": "Durdur",
+    "save": "Kaydet",
+    "truncated": "Yalnızca ilk {n} öğe gösteriliyor"
   },
   "sched": {
     "title": "İndirme zamanlayıcı",
@@ -150,7 +155,16 @@
     "when": "Çalışma zamanı",
     "save": "Zamanla",
     "ok": "Başarıyla zamanlandı",
-    "empty": "Zamanlanmış görev yok."
+    "empty": "Zamanlanmış görev yok.",
+    "keepOpen": "Bu sekmeyi açık tut: görevler ona bağlıdır, kapatırsan dosyaya erişimi kaybedersin.",
+    "status": {
+      "pending": "Bekliyor",
+      "running": "Başlıyor",
+      "done": "Başladı",
+      "ready": "Hazır",
+      "error": "Başarısız",
+      "cancelled": "İptal edildi"
+    }
   },
   "tools": {
     "title": "Aracını seç",
@@ -162,6 +176,13 @@
     "compressing": "Sıkıştırılıyor…",
     "lockedFormat": "Bu araç için sabit format",
     "playlistAll": "Tümünü seç",
-    "playlistNone": "Tümünü kaldır"
+    "playlistNone": "Tümünü kaldır",
+    "ready": "{x} hazır",
+    "zipReady": "Sıkıştırılmış kopya hazır",
+    "compress": "Sıkıştır",
+    "savedPct": "%{n} tasarruf"
+  },
+  "common": {
+    "close": "Kapat"
   }
 }

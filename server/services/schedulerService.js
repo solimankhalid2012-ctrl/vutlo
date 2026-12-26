@@ -3,6 +3,7 @@
 // مؤقّتات في الذاكرة + ثبات في قاعدة البيانات (حتى لا تضيع بعد
 // إعادة تشغيل السيرفر). تُعاد تسليح المهام المعلّقة تلقائياً عند الإقلاع.
 // ─────────────────────────────────────────────
+import crypto from "crypto";
 import { assertUrl, queueDownload } from "./ytdlpService.js";
 import { db } from "./db.js";
 
@@ -14,6 +15,8 @@ const MAX_PENDING_PER_GUEST = 20;
 const IDEM_TTL = 1000 * 60 * 10;
 // مهمة ماتّ موعدها أثناء إيقاف السيرفر أكثر من 5 دقائق لا تُشغَّل بأثر رجعي.
 const MAX_LATENESS = 1000 * 60 * 5;
+// المنتهية تبقى يوماً في الذاكرة ليراها صاحبها، ثم تكفي نسخة القاعدة.
+const FINISHED_TTL = 1000 * 60 * 60 * 24;
 
 /** خطأ إدخال مكتوب بيدنا ⇒ آمن للعرض (expose) مع 400 */
 const schedError = (message) => {
@@ -31,6 +34,19 @@ function persist(id, patch) {
   });
 }
 
+/** كلمة سر الفيديو لا تُكتب على القرص: نحفظ علامة بدلها لنفشل بوضوح إن أُعيد التشغيل. */
+function storableOptions({ password, ...rest } = {}) {
+  return password ? { ...rest, needsPassword: true } : rest;
+}
+
+/** بلا تنظيف تنمو الخريطتان مع كل جدولة طوال عمر العملية. */
+function prune(now = Date.now()) {
+  for (const [id, r] of schedules) {
+    if (r.status !== "pending" && r.status !== "running" && now - new Date(r.runAt).getTime() > FINISHED_TTL) schedules.delete(id);
+  }
+  for (const [key, v] of idempotency) if (v.expires <= now) idempotency.delete(key);
+}
+
 /** جدولة تحميل لوقت لاحق — تُنفّذ تلقائياً عبر queueDownload.
  *  SEC-01: التحقق من الرابط/SSRF هنا قبل إنشاء أي سجل، لا عند التنفيذ. */
 export async function scheduleDownload({ url, runAt, options = {}, userId = null, idempotencyKey = null }) {
@@ -43,6 +59,7 @@ export async function scheduleDownload({ url, runAt, options = {}, userId = null
   if (delay <= 0) throw schedError("اختر وقتاً في المستقبل");
   if (delay > MAX_FUTURE) throw schedError("الحد الأقصى 30 يوماً");
 
+  prune();
   const pending = [...schedules.values()].filter((r) => r.userId === userId && r.status === "pending").length;
   if (pending >= MAX_PENDING_PER_GUEST) throw schedError(`الحد الأقصى ${MAX_PENDING_PER_GUEST} جدولة معلّقة`);
 
@@ -57,7 +74,7 @@ export async function scheduleDownload({ url, runAt, options = {}, userId = null
     idempotency.delete(idemId);
   }
 
-  const id = `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const id = `sch_${Date.now().toString(36)}_${crypto.randomBytes(6).toString("hex")}`;
   const rec = {
     id, url: safeUrl, runAt: new Date(at).toISOString(), options, userId,
     ...(key ? { idempotencyKey: key } : {}),
@@ -66,10 +83,13 @@ export async function scheduleDownload({ url, runAt, options = {}, userId = null
   schedules.set(id, rec);
   if (idemId) idempotency.set(idemId, { id, expires: Date.now() + IDEM_TTL });
   arm(rec);
-  db.addSchedule(rec).catch((err) => {
-    // لا نبتلع الفشل بصمت بعد الآن: المهمة موجودة في الذاكرة لكنها لن تنجو من إعادة تشغيل.
-    console.error("[scheduler] تعذّر حفظ جدولة في القاعدة:", err?.message || err);
-  });
+  const { idempotencyKey: _key, timer: _timer, ...row } = rec;
+  db.addSchedule({ ...row, options: storableOptions(options) })
+    .then((saved) => {
+      // المهمة تعمل من الذاكرة لكنها لن تنجو من إعادة تشغيل ⇒ يجب أن يعرف المشغّل.
+      if (saved === false) console.error(`[scheduler] الجدولة ${id} غير محفوظة في القاعدة`);
+    })
+    .catch((err) => console.error("[scheduler] تعذّر حفظ جدولة في القاعدة:", err?.message || err));
   return publicRec(rec);
 }
 
@@ -105,8 +125,9 @@ async function fire(rec) {
     rec.status = "done";
     persist(rec.id, { status: "done", jobId: job.jobId });
   } catch (e) {
+    console.error(`[scheduler] ${rec.id}:`, e?.message || e);
     rec.status = "error";
-    rec.error = String(e.message || e);
+    rec.error = e?.expose ? e.message : "تعذّر بدء التحميل المجدول";
     persist(rec.id, { status: "error", error: rec.error });
   }
 }
@@ -141,6 +162,11 @@ export function listSchedules() {
   return [...schedules.values()].map(publicRec);
 }
 
+/** إيقاف المؤقّتات عند إغلاق الخادم (المهام محفوظة في القاعدة وتُستعاد بعده). */
+export function stopSchedules() {
+  for (const r of schedules.values()) if (r.timer) clearTimeout(r.timer);
+}
+
 /**
  * جدولات تبويب ضيف واحد — تستعملها /api/schedules.
  * userId هنا هو معرّف الضيف في sessionStorage (لا حساب)، والمهام بلا مالك
@@ -166,11 +192,13 @@ export async function restoreSchedules() {
     try {
       // سجل قديم من قبل الإصلاح قد يحوي رابطاً داخلياً/غير صالح ⇒ لا يُنفَّذ.
       rec.url = await assertUrl(rec.url);
+      if (rec.options?.needsPassword) throw schedError("كلمة سر الرابط لا تُحفظ على الخادم — أعد الجدولة");
       schedules.set(rec.id, rec);
       arm(rec);
     } catch (e) {
       rec.status = "error";
-      rec.error = `رابط غير صالح عند الاستعادة: ${e?.message || e}`;
+      rec.error = `تعذّرت استعادة الجدولة: ${e?.expose ? e.message : "رابط غير صالح"}`;
+      schedules.set(rec.id, rec);
       persist(rec.id, { status: "error", error: rec.error });
     }
   }
@@ -178,7 +206,9 @@ export async function restoreSchedules() {
   return pending.length;
 }
 
+/** نسخة العرض: بلا مؤقّت ولا مفتاح idempotency ولا كلمة سر الرابط. */
 function publicRec(r) {
-  const { timer, ...pub } = r;
-  return pub;
+  const { timer, idempotencyKey, options, ...pub } = r;
+  const { password, ...safe } = options || {};
+  return { ...pub, options: safe };
 }

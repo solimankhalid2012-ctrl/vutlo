@@ -126,6 +126,9 @@
 :root[data-theme="light"] .dropzone { background: rgba(15, 122, 60, 0.05); border-color: rgba(15, 122, 60, 0.35); }
 :root[data-theme="light"] .scan-bar { background: rgba(10, 14, 10, 0.08); }
 
+/* درجات الأحمر الفاتحة صُمّمت لخلفية داكنة ⇒ رسائل الخطأ كانت شبه مخفية نهاراً */
+:root[data-theme="light"] :is(.text-red-200, .text-red-300, .text-red-400, .\!text-red-300) { color: #b42318 !important; }
+
 /* ── مبدّل الوضع الليلي/النهاري ─────────────────────────────
    مسار زجاجي، مقبض منزلق، وأيقونتا شمس/قمر SVG.
   كل المواضع منطقية (inline) فتنعكس تلقائياً في RTL. */

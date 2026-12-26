@@ -23,6 +23,7 @@
 - `JWT_SECRET` — 32+ حرفاً عشوائياً.
 - `ADMIN_JWT_SECRET` — سر **مستقل** لتوكن الأدمن بجمهور `vutlo-admin`.
 - `ADMIN_PASS_HASH` — هاش scrypt لكلمة مرور الأدمن.
+- `ADMIN_EMAIL` — بريد دخول اللوحة؛ بدونه يعمل الموقع وتبقى `/admin` مقفلة.
 - `DATABASE_URL` — قاعدة دائمة (PostgreSQL أو SQLite ملف على قرص دائم). وضع الذاكرة ممنوع في الإنتاج.
 
 بدون `ADMIN_JWT_SECRET` أو `DATABASE_URL` سترى خطأ إقلاع واضحاً في سجل Render؛ هذا سلوك مقصود (fail-closed)، وليس مشكلة تحتاج تعطيل التحقق.

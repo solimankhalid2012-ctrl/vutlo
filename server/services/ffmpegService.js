@@ -10,14 +10,15 @@
 // ─────────────────────────────────────────────
 import { execFile } from "child_process";
 import { promisify } from "util";
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { DOWNLOAD_DIR as DOWNLOADS_DIR } from "./paths.js";
+import { DOWNLOAD_DIR } from "./paths.js";
+import { findJobMedia } from "./jobFiles.js";
 
 const exec = promisify(execFile);
 /** مسار ffmpeg الفعّال — يُصدَّر ليستخدمه yt-dlp عبر --ffmpeg-location */
 export const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
-const DOWNLOAD_DIR = DOWNLOADS_DIR;
 
 const CONVERTIBLE = new Set(["mp4", "mkv", "webm", "avi", "mp3"]);
 
@@ -76,7 +77,10 @@ async function run(args, timeoutMs, what) {
     // stderr الخاص بـffmpeg قد يحتوي مسارات داخلية — نطبعه في السجل فقط
     console.error(`[ffmpeg:${what}]`, String(e?.stderr || e?.message || e).slice(0, 800));
     const m = String(e?.message || "");
-    if (/killed|ETIMEDOUT|timeout/i.test(m))
+    if (e?.code === "ENOENT")
+      throw userError("FFmpeg غير مثبّت على الخادم — معالجة الفيديو غير متاحة", 503);
+    // execFile يعلّم المهلة بـkilled لا بنص الرسالة («Command failed: …»)
+    if (e?.killed || e?.code === "ETIMEDOUT")
       throw userError("انتهت مهلة معالجة الفيديو — جرّب ملفاً أقصر", 504);
     if (/No such file|Invalid data|does not contain any stream|Unknown encoder|Invalid argument|not a directory/i.test(m))
       throw userError("تعذّرت معالجة الملف — قد يكون تالفاً أو بصيغة غير مدعومة");
@@ -99,10 +103,12 @@ function resolveInput(jobIdOrPath) {
   if (!base) throw userError("معرّف الملف مفقود");
   const direct = path.join(DOWNLOAD_DIR, base);
   if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
-  const hit = fs.readdirSync(DOWNLOAD_DIR).find((f) => f.startsWith(base + "."));
-  if (hit) return path.join(DOWNLOAD_DIR, hit);
+  const media = findJobMedia(base);
+  if (media) return media;
   throw userError("الملف غير موجود — حمّل الفيديو أولاً", 404);
 }
+
+const discard = (file) => { try { fs.unlinkSync(file); } catch { /* لم يُنشأ */ } };
 
 /** يتأكد أن ffmpeg أنتج ملفاً فعلياً (وإلا فلا نُبلّغ العميل بنجاح كاذب) */
 function assertOutput(out) {
@@ -130,10 +136,15 @@ export async function convertTo(jobIdOrPath, target) {
         ? ["-i", input, "-vn", "-b:a", "320k", out]
         : ["-i", input, "-c", "copy", out]; // نسخ سريع بدون إعادة ترميز
     try {
-      await run(args, 1000 * 60 * 30, "convert");
-    } catch {
-      // fallback: إعادة ترميز كاملة إن فشل النسخ (صيغ غير متوافقة)
-      await run(["-i", input, out], 1000 * 60 * 30, "convert-fallback");
+      await run(args, 1000 * 60 * 30, "convert").catch((e) => {
+        // انتهاء المهلة أو غياب المحرك لا يُصلحهما ترميز ثانٍ أبطأ
+        if (e.status === 504 || e.status === 503) throw e;
+        // النسخ فشل (صيغ غير متوافقة) ⇒ إعادة ترميز كاملة
+        return run(["-i", input, out], 1000 * 60 * 30, "convert-fallback");
+      });
+    } catch (e) {
+      discard(out); // ناتج مبتور لا يبقى رابطاً صالحاً في /files
+      throw e;
     }
     const size = assertOutput(out);
     return { file: path.basename(out), fileUrl: `/files/${path.basename(out)}`, size };
@@ -150,7 +161,7 @@ export async function compressVideo(jobIdOrPath, crf = 28) {
       ["-i", input, "-vcodec", "libx264", "-crf", String(c), "-preset", "veryfast", "-acodec", "aac", out],
       1000 * 60 * 60,
       "compress"
-    );
+    ).catch((e) => { discard(out); throw e; });
     const size = assertOutput(out);
     const before = fs.statSync(input).size;
     return {
@@ -167,7 +178,7 @@ export async function compressVideo(jobIdOrPath, crf = 28) {
 /** أنماط الـdithering المدعومة في paletteuse (أسماء مقبولة فقط).
  * كانت القائمة هنا bayer2 و fs — وهما **غير صالحين** في ffmpeg الحديث
  *  (اختُبرا على ffmpeg 9 ⇒ "Undefined constant") فكان اختيارهما من الواجهة
- *  يُفشل عملية التحويل كاملة. القائمةbelow من `ffmpeg -h filter=paletteuse`. */
+ *  يُفشل عملية التحويل كاملة. القائمة أدناه من `ffmpeg -h filter=paletteuse`. */
 export const GIF_DITHERERS = ["none", "bayer", "heckbert", "floyd_steinberg", "sierra2", "sierra2_4a", "sierra3", "burkes", "atkinson"];
 /** أسماء قديمة من الواجهة ⇒ أقرب اسم صالح (حتى لا ينكسر خيار محفوظ) */
 export const DITHER_ALIASES = { bayer2: "bayer", fs: "floyd_steinberg" };
@@ -214,7 +225,6 @@ export function buildGifFilter(o = {}) {
   return `fps=${fps},scale=${width}:-1:flags=lanczos${speedPart}`;
 }
 
-/** اسم ملف يميّز كل تركيبة خيارات ⇒ تشغيل GIF بنفس المقطع مرتين لا يبتلع أحدهما الآخر */
 /** اسم ملف يميّز كل تركيبة خيارات — بما فيها وقت البدء والمدة،
  *  وإلا تولّد مقطعان مقصوصان مختلفان نفس الاسم وتُستبدل ملفاتهما. */
 export function gifOutputName(base, o) {
@@ -245,7 +255,7 @@ export function buildPaletteUse(o = {}) {
 
 async function renderGif(input, out, options) {
   const { start, duration, loop } = options;
-  const palette = path.join(path.dirname(out), `.gifpalette_${Date.now().toString(36)}.png`);
+  const palette = path.join(path.dirname(out), `.gifpalette_${crypto.randomUUID()}.png`);
   const vf = buildGifFilter(options);
   const use = buildPaletteUse(options);
   try {

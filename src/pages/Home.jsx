@@ -15,47 +15,16 @@ import { PLATFORMS } from "../utils/detectors.js";
 import { liveFeatures } from "../data/features.js";
 
 /** إحصائية واحدة مع عدّاد رقمي */
-function Stat({ label, value, suffix = "", decimals = 0 }) {
+function Stat({ label, value }) {
   return (
     <StaggerItem y={10} className="card !p-4 text-center">
-      <div className="text-2xl font-black text-emerald">
-        {decimals > 0 ? (
-          <AnimatedDecimals to={value} decimals={decimals} suffix={suffix} />
-        ) : (
-          <><CountUp to={value} />{suffix}</>
-        )}
-      </div>
+      <div className="text-2xl font-black text-emerald"><CountUp to={value} /></div>
       <div className="text-xs text-white/55">{label}</div>
     </StaggerItem>
   );
 }
 
-/** عدّاد بفاصلة عشرية (مثل 4.9) */
-function AnimatedDecimals({ to, decimals, suffix }) {
-  const ref = React.useRef(null);
-  const [n, setN] = React.useState(0);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") { setN(to); return; }
-    let raf = 0;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      const t0 = performance.now();
-      const tick = (now) => {
-        const p = Math.min((now - t0) / 1200, 1);
-        setN(1 - Math.pow(1 - p, 4));
-        if (p < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    }, { threshold: 0.4 });
-    io.observe(el);
-    return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, [to, decimals]);
-  return <span ref={ref}>{n.toFixed(decimals)}{suffix}</span>;
-}
-
-/** الصفحة الرئيسية — تصميم أخضر/أسود مذهل + SEO + 30 ميزة */
+/** الصفحة الرئيسية */
 export default function Home() {
   const { t, lang } = useLang();
   /*عدد التقييمات الفعلي من الخادم — لا رقم 4.9 مزروع كما كان */

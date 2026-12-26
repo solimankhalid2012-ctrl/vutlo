@@ -2,10 +2,12 @@ import React from "react";
 import { useLang } from "../../context/LangContext.jsx";
 
 /** ألوان ونصوص الحكم — مصدر واحد حتى لا تتناقض الأدوات الثلاث */
+// النص مزيج من لون الحكم ولون نص الوضع الحالي ⇒ فاتح ليلاً وداكن نهاراً
+const tone = (color) => ({ ring: color, text: `color-mix(in srgb, ${color} 55%, rgb(var(--c-ink)))` });
 const VERDICT_STYLE = {
-  safe: { ring: "#1db954", text: "#8fe3b8", icon: "OK" },
-  caution: { ring: "#f59e0b", text: "#fcd34d", icon: "!" },
-  danger: { ring: "#ef4444", text: "#fca5a5", icon: "X" },
+  safe: { ...tone("#1db954"), icon: "OK" },
+  caution: { ...tone("#f59e0b"), icon: "!" },
+  danger: { ...tone("#ef4444"), icon: "X" },
 };
 
 const fmtSize = (n) => {
@@ -16,7 +18,7 @@ const fmtSize = (n) => {
 };
 
 /**
- * ScanReport — عرض تقرير الماسح (الformatter العربي موجود داخل الماسح نفسه:
+ * ScanReport — عرض تقرير الماسح (النصوص بلغتيها داخل الماسح نفسه:
  * كل سبب يحمل ar/en معاً ⇒ الواجهة لا تحتاج جدول ترجمة إضافياً).
  */
 export default function ScanReport({ report, compact = false }) {
@@ -43,7 +45,7 @@ export default function ScanReport({ report, compact = false }) {
           </div>
         </div>
         <div className="scan-meta">
-          <div><b>{ar ? "الصيغة الحقيقية" : "Real format"}</b><span>{label}{d.by === "magic" ? "" : ""}</span></div>
+          <div><b>{ar ? "الصيغة الحقيقية" : "Real format"}</b><span>{label}</span></div>
           <div><b>{ar ? "الامتداد" : "Extension"}</b><span>{report.ext ? "." + report.ext : "—"}</span></div>
           {report.language && <div><b>{ar ? "اللغة" : "Language"}</b><span>{report.language}</span></div>}
           {!compact && <div><b>{ar ? "الانتروبيا" : "Entropy"}</b><span>{Number(report.entropy || 0).toFixed(2)}</span></div>}

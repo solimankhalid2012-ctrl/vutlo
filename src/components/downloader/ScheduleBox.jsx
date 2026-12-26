@@ -1,54 +1,93 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLang } from "../../context/LangContext.jsx";
-import { scheduleDownload, getSchedules, cancelSchedule } from "../../services/api.js";
+import { scheduleDownload, getSchedules, cancelSchedule, getJob, fileUrl } from "../../services/api.js";
 import { useAdvOptions } from "../../hooks/useAdvOptions.js";
+import { FINISHED } from "../../utils/jobPolling.js";
+
+const REFRESH_MS = 10_000;
+
+/** حالة العرض: الجدولة «done» تعني أن التحميل بدأ، وتقدّمه الحقيقي في المهمة. */
+const viewOf = (s, job) => {
+  if (s.status !== "done" || !job) return s.status;
+  return job.status === "done" ? "ready" : job.status === "error" || job.status === "cancelled" ? "error" : "downloading";
+};
 
 /**
- * ScheduleBox — الجدولة: يحفظ رابطاً ووقتاً محددين، ثم يعرض المهام ويتيح إلغائها.
- * يستخدم نفس vv-adv المستخدم في التحميل الفوري (جودة/صيغة/خيارات متقدمة).
+ * ScheduleBox — يحفظ رابطاً ووقتاً، ثم يتابع المهمة حتى رابط الملف.
+ * كانت القائمة تتوقف عند كلمة «done» الإنجليزية بلا أي طريق إلى الملف الناتج.
+ * يستخدم نفس vv-adv المستخدم في التحميل الفوري (قص/ترجمة/خيوط).
  */
 export default function ScheduleBox({ initialUrl = "" }) {
   const { t, lang } = useLang();
-  const ar = lang === "ar";
   const { adv } = useAdvOptions();
   const [url, setUrl] = useState(initialUrl);
   const [runAt, setRunAt] = useState("");
   const [quality, setQuality] = useState("1080p");
   const [format, setFormat] = useState("mp4");
   const [scheds, setScheds] = useState([]);
-  const [msg, setMsg] = useState("");
-  const [msgOk, setMsgOk] = useState(true);
+  const [jobs, setJobs] = useState({}); // jobId -> job
+  const [msg, setMsg] = useState(null); // { ok, text }
+  const [busy, setBusy] = useState(false);
+  const alive = useRef(true);
+  const settled = useRef({}); // مهام انتهت ⇒ لا نعيد سؤال الخادم عنها
 
   const refresh = useCallback(async () => {
-    try { setScheds(await getSchedules()); } catch {}
+    try {
+      const rows = await getSchedules();
+      if (!alive.current) return rows;
+      setScheds(rows);
+      await Promise.all(rows.filter((s) => s.jobId && !settled.current[s.jobId]).map(async (s) => {
+        // 404: المهمة أقدم من ساعة فحُذف سجلّها ⇒ نعرضها منتهية لا «جارية» للأبد
+        const job = await getJob(s.jobId).catch((e) => (e?.status === 404 ? { status: "error", error: e.message } : null));
+        if (!job || !alive.current) return;
+        if (FINISHED.includes(job.status)) settled.current[s.jobId] = true;
+        setJobs((j) => ({ ...j, [s.jobId]: job }));
+      }));
+      return rows;
+    } catch {
+      return []; // القائمة ثانوية: الشبكة قد تعود في الدورة التالية
+    }
   }, []);
-  useEffect(() => { refresh(); }, [refresh]);
+
+  useEffect(() => {
+    alive.current = true;
+    let timer = null;
+    const loop = async () => {
+      const rows = document.hidden ? null : await refresh();
+      const active = !rows || rows.some((s) => ["pending", "running"].includes(s.status) || (s.jobId && !settled.current[s.jobId]));
+      if (alive.current) timer = setTimeout(loop, active ? REFRESH_MS : REFRESH_MS * 6);
+    };
+    loop();
+    return () => { alive.current = false; clearTimeout(timer); };
+  }, [refresh]);
+
   useEffect(() => { if (initialUrl) setUrl(initialUrl); }, [initialUrl]);
 
+  useEffect(() => {
+    if (!msg) return;
+    const id = setTimeout(() => setMsg(null), msg.ok ? 3000 : 7000);
+    return () => clearTimeout(id);
+  }, [msg]);
+
   const save = async () => {
-    if (!url.trim() || !runAt) return;
+    if (!url.trim() || !runAt || busy) return;
+    setBusy(true);
     try {
-      await scheduleDownload({ url: url.trim(), runAt: new Date(runAt).toISOString(), quality, format, ...adv });
-      setMsgOk(true);
-      setMsg("" + t("sched.ok"));
+      await scheduleDownload({ ...adv, url: url.trim(), runAt: new Date(runAt).toISOString(), quality, format });
+      setMsg({ ok: true, text: t("sched.ok") });
       setUrl(""); setRunAt("");
       refresh();
     } catch (e) {
-      // رسالة الفشل كانت تظهر بخط أخضر كأنها نجاح (UX-05).
-      setMsgOk(false);
-      setMsg("" + e.message);
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
     }
-    setTimeout(() => setMsg(""), 3000);
   };
 
   const doCancel = async (id) => {
     try { await cancelSchedule(id); refresh(); }
-    catch (e) {
-      setMsgOk(false);
-      setMsg(`${ar ? "تعذّر إلغاء الجدولة" : "Could not cancel schedule"}: ${e.message || ""}`);
-      setTimeout(() => setMsg(""), 3000);
-    }
+    catch (e) { setMsg({ ok: false, text: e.message }); }
   };
 
   return (
@@ -59,22 +98,22 @@ export default function ScheduleBox({ initialUrl = "" }) {
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
           dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)}
-          placeholder="Video URL…" className="input-smart flex-1 text-left"
+          placeholder="https://…" aria-label="URL" className="input-smart flex-1 text-left"
         />
         <input
           type="datetime-local" value={runAt} onChange={(e) => setRunAt(e.target.value)}
-          className="input-smart sm:w-56" title={t("sched.when")}
+          className="input-smart sm:w-56" title={t("sched.when")} aria-label={t("sched.when")}
         />
-        <button onClick={save} disabled={!url.trim() || !runAt} className="btn-primary sm:flex-none">{t("sched.save")}</button>
+        <button type="button" onClick={save} disabled={!url.trim() || !runAt || busy} className="btn-primary sm:flex-none">{t("sched.save")}</button>
       </div>
 
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <select value={quality} onChange={(e) => setQuality(e.target.value)} className="input-smart">
+        <select value={quality} onChange={(e) => setQuality(e.target.value)} aria-label={t("preview.quality")} className="input-smart">
           {["720p", "1080p", "1440p", "2160p (4K)", "4320p (8K)"].map((q) => (
             <option key={q} value={q} className="bg-void-800">{q}</option>
           ))}
         </select>
-        <select value={format} onChange={(e) => setFormat(e.target.value)} className="input-smart">
+        <select value={format} onChange={(e) => setFormat(e.target.value)} aria-label={t("preview.format")} className="input-smart">
           {["mp4", "mp3", "webm", "mkv", "gif"].map((f) => (
             <option key={f} value={f} className="bg-void-800">{f.toUpperCase()}</option>
           ))}
@@ -82,30 +121,46 @@ export default function ScheduleBox({ initialUrl = "" }) {
       </div>
 
       {msg && (
-        <p role="status" aria-live="polite" className={`mt-2 text-sm ${msgOk ? "text-mint" : "text-red-300"}`}>
-          {msg}
+        <p role="status" aria-live="polite" className={`mt-2 text-sm ${msg.ok ? "text-mint" : "text-red-300"}`}>
+          {msg.text}
         </p>
       )}
 
-      <div className="mt-3 space-y-1.5">
+      <p className="mt-3 text-xs text-white/45">{t("sched.keepOpen")}</p>
+      <div className="mt-2 space-y-1.5">
         {scheds.length === 0 && <p className="text-xs text-white/35">{t("sched.empty")}</p>}
         <AnimatePresence initial={false}>
-          {scheds.map((s) => (
-            <motion.div
-              key={s.id}
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, height: 0 }}
-              className="flex items-center gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-sm"
-            >
-              <span className={`chip ${s.status === "pending" ? "" : "!border-white/20 !bg-white/5 !text-white/50"}`}>{s.status}</span>
-              <span className="min-w-0 flex-1 truncate" dir="ltr">{s.url}</span>
-              <span className="shrink-0 text-xs text-white/40">{new Date(s.runAt).toLocaleString(lang)}</span>
-              {s.status === "pending" && (
-                <button onClick={() => doCancel(s.id)} className="shrink-0 text-xs text-red-300 hover:text-red-200">{t("history.delete")}</button>
-              )}
-            </motion.div>
-          ))}
+          {scheds.map((s) => {
+            const job = s.jobId ? jobs[s.jobId] : null;
+            const view = viewOf(s, job);
+            const reason = s.error || job?.error;
+            return (
+              <motion.div
+                key={s.id}
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, height: 0 }}
+                className="flex items-center gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-sm"
+              >
+                <span
+                  className={`chip ${view === "error" ? "!border-red-500/40 !bg-red-500/10 !text-red-300" : ["pending", "downloading", "ready"].includes(view) ? "" : "!border-white/20 !bg-white/5 !text-white/50"}`}
+                  title={reason || undefined}
+                >
+                  {view === "downloading" ? `${Math.round(job.progress || 0)}%` : t(`sched.status.${view}`)}
+                </span>
+                <span className="min-w-0 flex-1 truncate" dir="ltr">{s.url}</span>
+                <span className="shrink-0 text-xs text-white/40">{new Date(s.runAt).toLocaleString(lang)}</span>
+                {view === "ready" && job.fileUrl && (
+                  <a href={fileUrl(job.fileUrl)} download={job.fileName || true} className="shrink-0 text-xs font-bold text-emerald underline hover:text-mint">
+                    {t("playlist.save")}
+                  </a>
+                )}
+                {s.status === "pending" && (
+                  <button type="button" onClick={() => doCancel(s.id)} className="shrink-0 text-xs text-red-300 hover:text-red-200">{t("preview.cancel")}</button>
+                )}
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </div>
     </div>

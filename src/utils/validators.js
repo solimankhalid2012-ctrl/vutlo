@@ -1,4 +1,4 @@
-﻿// validators
+// validators
 export const isValidUrl = (u = "") => {
   const raw = String(u).trim();
   if (!raw) return false;

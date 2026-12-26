@@ -6,13 +6,14 @@ import { useLang } from "../context/LangContext.jsx";
 import FileScanner from "../components/lab/FileScanner.jsx";
 import Uploader from "../components/lab/Uploader.jsx";
 import GifFromVideo from "../components/lab/GifFromVideo.jsx";
-import { toolsLabel, TOOLS_EMOJI } from "../config/tools.js";
+import Icon from "../components/ui/Icon.jsx";
+import { toolsLabel } from "../config/tools.js";
 import "../styles/lab.css";
 
 const TABS = [
-  { id: "scan", icon: "•", ar: "فحص الملفات", en: "Scan files" },
-  { id: "upload", icon: "•", ar: "رفع برابط مؤقت", en: "Upload for a link" },
-  { id: "gif", icon: "•", ar: "فيديو ⇒ GIF", en: "Video ⇒ GIF" },
+  { id: "scan", icon: "shield", ar: "فحص الملفات", en: "Scan files" },
+  { id: "upload", icon: "upload", ar: "رفع برابط مؤقت", en: "Upload for a link" },
+  { id: "gif", icon: "film", ar: "فيديو ⇒ GIF", en: "Video ⇒ GIF" },
 ];
 
 /**
@@ -37,9 +38,9 @@ export default function Lab() {
       <main className="lab-bg mx-auto max-w-screen-xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="lab-hero">
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
-            {TOOLS_EMOJI} {toolsLabel(lang)}
+            {toolsLabel(lang)}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/60 sm:text-base">
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-white/60 sm:text-base">
             {ar
               ? "افحص ملفاتك، ارفعها على رابط مؤقت 7 أيام، وحوّل أي فيديو إلى GIF متحرك."
               : "Scan your files, host them behind a 7-day link, and turn any video into an animated GIF."}
@@ -57,7 +58,7 @@ export default function Lab() {
               className={`lab-tab ${tab === x.id ? "is-active" : ""}`}
               data-testid={`lab-tab-${x.id}`}
             >
-              <span aria-hidden="true">{x.icon}</span>
+              <Icon name={x.icon} size={16} />
               <span>{ar ? x.ar : x.en}</span>
             </button>
           ))}

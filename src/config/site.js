@@ -14,6 +14,17 @@ export function siteUrl() {
   return /^https:\/\//i.test(raw) ? raw.replace(/\/+$/, "") : "";
 }
 
+/**
+ * نطاق الفهرسة — نفسه في index.html وsitemap.xml وrobots.txt، ويحرس تطابقها
+ * tests/seo.test.js. ثابت لا متغير بيئة: قيمة قديمة في .env على جهاز واحد
+ * كانت ستوجّه محركات البحث من كل الصفحات إلى نطاق مهجور.
+ */
+export const CANONICAL_ORIGIN = "https://vutlo.vercel.app";
+
+/** هل تعمل الواجهة على جهاز المستخدم نفسه (npm run dev / خدمة محلية)؟ */
+export const isLocalSite = () =>
+  typeof window !== "undefined" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+
 /** روابط الحسابات — نفس المبدأ: لا يظهر إلا ما ضُبط فعلاً في البيئة. */
 export function socialLinks() {
   return [

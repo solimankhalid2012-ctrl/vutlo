@@ -7,14 +7,14 @@ Base URL (dev): `http://localhost:4001/api`
 أو الكود، يُعمل بـ`/api/docs`.
 
 كل الأجسام JSON. الحد الأقصى لحجم الجسم `256kb` (`express.json`) — مسارا الرفع
-والفحص `/api/upload` و`/api/scan` لهما حدود خاصة تُركَّب قبل `express.json` (راجع `/api/docs`).
+والفحص `/api/upload` و`/api/lab/scan` لهما حدود خاصة تُركَّب قبل `express.json` (راجع `/api/docs`).
 
 ## الحدود (rate limits)
 
 | النطاق | الحد الافتراضي | المتغيّر |
 |---|---|---|
 | `/api/*` | 120 / دقيقة | `API_MAX_PER_MIN` |
-| `/api/info`, `/api/download`, `/api/playlist` | 15 / دقيقة | `HEAVY_MAX_PER_MIN` |
+| `POST` على `/api/info`, `/download`, `/playlist`, `/schedule`, `/convert`, `/compress`, `/gif` | 15 / دقيقة | `HEAVY_MAX_PER_MIN` |
 | `/api/admin/login` | 5 / 15 دقيقة (+ سقف 25/IP) | `LOGIN_MAX_ATTEMPTS`, `LOGIN_IP_MAX_ATTEMPTS` |
 | `/api/contact` | 5 / ساعة | `CONTACT_MAX_PER_HOUR` |
 | `/api/rating` | 30 / 10 دقائق | `RATING_MAX_PER_10MIN` |
@@ -27,10 +27,11 @@ Base URL (dev): `http://localhost:4001/api`
 - `X-Guest-Id: <uuid>` — معرّف عشوائي من `sessionStorage` (`vv-guest`). الخادم يقبل
   صيغة UUID فقط ويرفض أي قيمة أخرى. الغرض: حصر المهمة بتبويب صاحبها (منع IDOR).
 - `/api/job/:id` و`DELETE /api/job/:id` و`/api/save-desktop` و`/api/convert|compress|gif`:
-  صاحب التبويب أو الأدمن فقط؛ otherwise `403` برسالة «بدأت في تبويب آخر».
+  صاحب التبويب أو الأدمن فقط؛ وإلا `403` برسالة «بدأت في تبويب آخر».
 - الأدمن وحده يستخدم `Authorization: Bearer <admin token>` من `POST /api/admin/login`.
   التوكن موقّع بـ`ADMIN_JWT_SECRET` و`audience: "vutlo-admin"` وصالح 12 ساعة؛ أي توكن
   آخر (بما فيه `JWT_SECRET` القديم) مرفوض.
+- `X-Lang: <code>` — لغة رسائل الخطأ. غيابها أو `ar` ⇒ العربية (الأصل)، وأي لغة أخرى ⇒ الإنجليزية.
 - الجودة: لا قيود حسب الخطة — تُعرض الجودات التي يوفّرها المصدر (حتى `8K` إن وُجدت)،
   ولا توجد استجابة `402`.
 
@@ -67,14 +68,17 @@ X-Guest-Id: 11111111-2222-4333-8444-555555555555
 GET    /api/job/:id      # مع X-Guest-Id؛ وللأدمن بالتوكن
 DELETE /api/job/:id      # صاحب التبويب أو الأدمن فقط
 ```
-→ `{ jobId, status, progress, fileUrl, fileName, size, error }`. `userId` لا يظهر في الرد.
+→ `{ jobId, status, stage, progress, progressInfo, notice, fileUrl, fileName, size, error }`.
+`status`: `queued|downloading|done|error|cancelled`. لا `userId` ولا مسارات قرص في الرد.
+سجل المهمة يبقى ساعة بعد انتهائها، والملف `FILE_TTL_HOURS` (6 ساعات).
 
 ## 4) قائمة تشغيل / قناة
 
 ```http
 POST /api/playlist { "url": "playlist or channel URL" }
 ```
-→ `{ title, count, entries: [{ id, title, url, duration }] }`
+→ `{ title, count, truncated, entries: [{ id, title, url, duration }] }`. تُقرأ أول
+`PLAYLIST_MAX_ITEMS` (500) فقط، و`truncated: true` تعني أن القائمة أطول.
 
 ## 5) الجدولة
 
@@ -89,7 +93,9 @@ DELETE /api/schedule/:id  # صاحب التبويب فقط (الأدمن: الك
 ```
 يُتحقَّق من `url` (شكل + SSRF) **قبل إنشاء السجل**؛ الرابط الداخلي أو غير الصالح يُرفض بـ400 فوراً ولا يُخزَّن.
 الحد الأقصى 30 يوماً مقدماً، و20 جدولة معلّقة لكل ضيف. المهام القديمة بلا مالك لا تُعرض للضيوف.
-`Idempotency-Key` يعيد نفس السجل عند إعادة الطلب خلال 10 دقائق. `/api/schedule` يخضع الآن لحد `HEAVY_MAX_PER_MIN` إضافة إلى حد `/api/*` العام.
+`Idempotency-Key` يعيد نفس السجل عند إعادة الطلب خلال 10 دقائق. 
+`status: "done"` للجدولة تعني أن التحميل بدأ؛ تابع `jobId` عبر `/api/job/:id` حتى `fileUrl`.
+كلمة سر الرابط لا تُعاد في أي رد ولا تُحفظ في القاعدة: جدولة محمية بكلمة سر تفشل برسالة واضحة إن أُعيد تشغيل الخادم قبل موعدها.
 
 ## 6) أدوات FFmpeg
 
@@ -99,7 +105,7 @@ POST /api/compress  { "jobId": "job_…", "crf": 28 }
 POST /api/gif       { "jobId": "job_…", "start": 0, "duration": 3, "width": 480 }
 ```
 حدود GIF: `start` 0-21600، `duration` 1-30، `width` 120-720 (تُقصّ تلقائياً)، `fps` 5-30،
-`dither` من `none|bayer|bayer2|fs|sierra2`، `loop` 0=∞ أو 1-10، `speed` 0.25-4.
+`dither` من `none|bayer|heckbert|floyd_steinberg|sierra2|sierra2_4a|sierra3|burkes|atkinson`، `loop` 0=∞ أو 1-10، `speed` 0.25-4.
 الطابور: `MAX_FFMPEG=2`، `FFMPEG_MAX_WAITING=6`، والباقي يُرفض برسالة واضحة.
 
 ## 7) الرفع والملفات
@@ -146,11 +152,11 @@ GET  /api/admin/messages
 ```http
 POST /api/bot/telegram   # header: X-Telegram-Bot-Api-Secret-Token
 GET  /api/bot/whatsapp   # GET verification: hub.mode=subscribe + hub.verify_token
-POST /api/bot/whatsapp   # يتطلب hub.verify_token في query حالياً
+POST /api/bot/whatsapp   # header: X-Hub-Signature-256 (يتطلب WHATSAPP_APP_SECRET)
 ```
-تنبيه معروف: التنفيذ يطلب `hub.verify_token` في كل `POST`، بينما Meta ترسل التحقق في
-`GET` فقط — قد يُرفض webhook رغم أن الكود آمن. تيليجرام يحتاج HTTPS عاماً؛ مع
-`127.0.0.1` لا تصل الرسائل.
+بلا `WHATSAPP_APP_SECRET` يُقبل `hub.verify_token` في رابط الـcallback كمسار احتياطي.
+كلا البوتين يردّ `200` فوراً ثم يعالج الرسالة، ويرسل رابط الملف تلقائياً عند الانتهاء
+(الرابط المطلق من `PUBLIC_URL` ثم `VITE_SITE_URL`). كلاهما يحتاج HTTPS عاماً.
 
 ## أخطاء
 
@@ -158,7 +164,7 @@ POST /api/bot/whatsapp   # يتطلب hub.verify_token في query حالياً
 { "error": "رسالة آمنة قابلة للعرض" }
 ```
 
-- `4xx`: طلب المستخدم — الرسالة مفصّلة ودائماً بالعربية.
+- `4xx`: طلب المستخدم — رسالة مفصّلة بالعربية، أو بالإنجليزية حسب `X-Lang`.
 - `5xx`: **لا** تُكشف تفاصيل داخلية؛ الرسالة للعملاء «خطأ داخلي في السيرفر».
 - `404` على `/api/*`: يذكر الطريقة والمسار فقط.
 

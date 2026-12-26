@@ -8,20 +8,20 @@
 // ─────────────────────────────────────────────
 import { execFile, spawn, spawnSync } from "child_process";
 import { promisify } from "util";
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
 import { videoToGif, FFMPEG, clampGifArgs } from "./ffmpegService.js";
-import { DOWNLOAD_DIR as DOWNLOADS_DIR } from "./paths.js";
+import { DOWNLOAD_DIR } from "./paths.js";
+import { findJobMedia, removeJobFiles } from "./jobFiles.js";
 import { assertSafeHttpUrl } from "../config/ssrfGuard.js";
 import { getSsrfProxyUrl } from "../config/ssrfProxy.js";
 
 const exec = promisify(execFile);
 const YTDLP = process.env.YTDLP_BIN || "yt-dlp";
-//لا نمرّر --cookies-from-browser: قد يحتوي كوكيز جلسة مسروقة/خاصة،
-// ويُسقط和保护 من المنع لكنه يسرّب بيانات شخصية من متصفح أي زائر.
-//
-const DOWNLOAD_DIR = DOWNLOADS_DIR;
+// لا نمرّر --cookies-from-browser: يقرأ جلسات متصفح صاحب الجهاز كاملة،
+// بينما المطلوب ملف كوكيز واحد يختاره المشغّل صراحةً.
 // اختياري: كوكيز يوتيوب تتجاوز حظر الـIP.
 // المدخلان متاحان (اختر واحداً):
 //   YTDLP_COOKIES      = مسار ملف cookies.txt داخل الصورة (يَنْشُر حسابك في
@@ -73,8 +73,10 @@ export function aria2cCommand() {
   _aria2c = ok(local) ? local : (ok("aria2c") ? "aria2c" : "");
   return _aria2c;
 }
-/** وسائط aria2c: جزءّي الملف إلى n اتصالاً (مع حد أدنى للجزء كي لا يفشل على الملفات الصغيرة). */
-const aria2Args = (n) => ["--downloader", "aria2c", "--downloader-args", `aria2c:-x ${n} -s ${n} --min-split-size=1M`];
+/** وسائط aria2c: تجزئة الملف إلى n اتصالاً (مع حد أدنى للجزء كي لا يفشل على الملفات الصغيرة).
+ *  نمرّر المسار الفعلي لا الاسم: النسخة المرفقة في bin/ ليست في PATH، فكان
+ *  yt-dlp يتجاهلها بصمت ويعود إلى اتصال واحد. */
+const aria2Args = (cmd, n) => ["--downloader", cmd, "--downloader-args", `aria2c:-x ${n} -s ${n} --min-split-size=1M`];
 
 // عملاء يوتيوب تُجرَّب بالترتيب عند فشل يوتيوب (bot check / 429 / 403).
 // الأول هو الافتراضي (بلا تحديد). عملاء embedded/android أضيفوا أولاً بعد
@@ -88,6 +90,23 @@ const YT_FALLBACKS = [
   ["--extractor-args", "youtube:player_client=web_safari"],
 ];
 
+/** عملاء يوتيوب لا معنى لهم مع بقية المواقع: إعادة محاولة واحدة عادية تكفي. */
+const PLAIN_RETRIES = [[], []];
+
+export function isYouTubeUrl(url) {
+  try {
+    return /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const clientsFor = (url) => (isYouTubeUrl(url) ? YT_FALLBACKS : PLAIN_RETRIES);
+
+/** لغات الترجمة المدمجة: لغات الموقع + المسار الأصلي. "all" كان يطلب مئات
+ *  الترجمات الآلية من يوتيوب فيردّ 429 ويفشل التحميل كله. */
+const SUB_LANGS = (process.env.YTDLP_SUB_LANGS || "ar,en,he,iw,fr,es,de,tr,fa,ur,id,.*-orig,-live_chat").trim();
+
 /** هل هذا خطأ حظر من يوتيوب (يستحق إعادة المحاولة بعميل آخر)؟ */
 export function isUpstreamBlock(raw) {
   // ملاحظة: لا نضع "unavailable" هنا عن قصد — فيديو محذوف/خاص خطأ دائم،
@@ -99,7 +118,8 @@ export function isUpstreamBlock(raw) {
 
 // مخزن المهام في الذاكرة (الإنتاج: Redis/BullMQ + PostgreSQL)
 const jobs = new Map();
-const JOB_TTL = 1000 * 60 * 60; // ساعة — تُنظَّف المهام المنتهية
+const JOB_TTL = 1000 * 60 * 60; // ساعة بعد الانتهاء — ثم تُنظَّف
+const JOB_MAX_RUNTIME = 1000 * 60 * 60; // سقف زمن المحاولة الواحدة
 const MAX_JOBS = 200;
 /** أقصى عدد عمليات yt-dlp متزامنة. كان معرّفاً في .env بلا أي استخدام فعلي. */
 const MAX_CONCURRENT = Math.max(1, Number(process.env.MAX_CONCURRENT) || 4);
@@ -112,7 +132,7 @@ const HEIGHT = {
   "4320p (8K)": 4320, "4320p": 4320, "8K": 4320,
 };
 
-/** ارتفاع الجودة بالأرقام (لحدّ الخطة المجانية) */
+/** ارتفاع الجودة بالأرقام */
 export function qualityHeight(quality) {
   return HEIGHT[quality] ?? 1080;
 }
@@ -152,15 +172,28 @@ export function isFormatUnavailable(raw) {
  * حارس الرتابة تقفز النسبة إلى الخلف (81% ثم 61%) وتبدو للمستخدم معطوبة.
  * يبقى السقف 99% لأن 100% تُضبط في finishJob بعد اكتمال الدمج فعلياً.
  */
+const YTDLP_LINE = /\[download\]\s*(\d+(?:\.\d+)?)%(?: of\s+(?:~\s*)?([\d.]+\s*\S+))?(?: at\s+([\d.]+\s*\S+))?(?:\s+ETA\s+(\d{1,2}(?::\d{2}){1,2}))?/;
+// aria2c يطبع صيغته الخاصة: [#f01da2 4.0MiB/12MiB(33%) CN:8 DL:4.5MiB ETA:1s]
+// بلا قراءتها كان الشريط يبقى عند 0% طوال التحميل ثم يقفز إلى 99%.
+const ARIA2_LINE = /\[#\w+\s+[\d.]+\w*B\/([\d.]+\w*B)\((\d+)%\)(?:[^\]]*?\sDL:([\d.]+\w*B))?(?:[^\]]*?\sETA:(\w+))?/;
+
 export function parseProgress(job, line) {
-  const m = /\[download\]\s*(\d+(?:\.\d+)?)%(?: of\s+(?:~\s*)?([\d.]+\s*\S+))?(?: at\s+([\d.]+\s*\S+))?(?:\s+ETA\s+(\d{1,2}:\d{2}))?/.exec(String(line));
-  if (!m) return false;
-  const p = Math.min(99, parseFloat(m[1]));
+  const text = String(line);
+  let pct, size, speed, eta;
+  const y = YTDLP_LINE.exec(text);
+  if (y) [, pct, size, speed, eta] = y;
+  else {
+    const a = ARIA2_LINE.exec(text);
+    if (!a) return false;
+    [, size, pct, speed, eta] = a;
+    if (speed) speed += "/s";
+  }
+  const p = Math.min(99, parseFloat(pct));
   if (p > job.progress) job.progress = p;
   job.progressInfo = job.progressInfo || {};
-  if (m[2]) job.progressInfo.size = m[2];
-  if (m[3]) job.progressInfo.speed = m[3];
-  if (m[4]) job.progressInfo.eta = m[4];
+  if (size) job.progressInfo.size = size;
+  if (speed) job.progressInfo.speed = speed;
+  if (eta) job.progressInfo.eta = eta;
   if (p > job.progressInfo.pct || job.progressInfo.pct === undefined) job.progressInfo.pct = p;
   return true;
 }
@@ -216,9 +249,9 @@ export function explainFailure(raw, code) {
   const pick = (re, msg) => (re.test(t) ? msg : null);
   return (
     pick(/Sign in to confirm you'?re not a bot|confirm your age/i,
-      "يوتيوب طلب تحقق (Bot Check) — جرّب لاحقاً أو فعّل JS runtime (Deno) على السيرفر") ||
+      "يوتيوب طلب تحقق (Bot Check) — جرّب لاحقاً أو رابطاً من موقع آخر") ||
     pick(/429|Too Many Requests/i,
-      "يوتيوب حظر عنوان السيرفر مؤقتاً (429) — انتظر 10-30 دقيقة، أو فعّل كوكيز عبر YTDLP_COOKIES في .env") ||
+      "الموقع حدّ من طلبات الخادم مؤقتاً (429) — انتظر 10-30 دقيقة ثم أعد المحاولة") ||
     pick(/Video unavailable|This video is private|Private video/i,
       "الفيديو غير متاح أو خاص") ||
     pick(/members-only|Join this channel/i, "الفيديو للأعضاء فقط — يحتاج اشتراك القناة") ||
@@ -231,18 +264,15 @@ export function explainFailure(raw, code) {
     pick(/The page needs to be reloaded|unable to extract yt initial data/i,
       "فشل فك تشفير يوتيوب (يلزم محرّك JS) — تأكد من ضبط YTDLP_JS_RUNTIME=node في .env") ||
     pick(/Unable to extract (player|initial data|video)/i,
-      "تعذّر استخراج بيانات يوتيوب — جرّب لاحقاً أو فعّل الكوكيز عبر YTDLP_COOKIES") ||
+      "تعذّر استخراج بيانات الفيديو من الموقع — جرّب لاحقاً") ||
     pick(/HTTP Error 403|Forbidden/i,
-      COOKIES
-        ? "رفض الموقع الطلب (403) رغم وجود الكوكيز — غالباً محتوى محمي أو Fighter Quarantine؛ جرّب رابطاً آخر"
-        : "رفض يوتيوب الطلب (403) بعد كل المحاولات — فعّل كوكيز عبر YTDLP_COOKIES في ملف .env لتجاوز فحص البوت") ||
+      "رفض الموقع الطلب (403) — قد يكون المحتوى محمياً أو مقيّداً؛ جرّب رابطاً آخر") ||
     pick(/HTTP Error 404|Not Found/i, "الصفحة غير موجودة (404) — تحقق من الرابط") ||
     pick(/DNS|name or service not known|getaddrinfo/i, "تعذّر الوصول للموقع — تحقق من الإنترنت على السيرفر") ||
     pick(/No space left on device/i, "لا توجد مساحة كافية على قرص السيرفر") ||
     pick(/readable files|Could not find.*js runtime/i, "يلزم JS runtime (Deno) لاستخراج يوتيوب بثبات") ||
     (code === 1 ? "فشل التحميل — " + lastMeaningfulLine(t) : "") ||
-    (code ? `انتهى yt-dlp بالكود ${code}` : "فشل التحميل") ||
-    "فشل التحميل"
+    (Number.isInteger(code) && code !== 0 ? `انتهى yt-dlp بالكود ${code}` : "فشل التحميل")
   );
 }
 
@@ -259,9 +289,11 @@ function lastMeaningfulLine(text) {
 /** هل الأداة متاحة ونشطة؟ (لعرض حالة واضحة بدل الأخطاء الغامضة) */
 let statusCache = { at: 0, value: null };
 const STATUS_TTL = 5 * 60_000;
+const STATUS_FAIL_TTL = 20_000; // فشل عابر (خادم مشغول) لا يُعلَن خمس دقائق
 export async function ytdlpStatus(force = false) {
   // فحص الصحة يتكرر كل ثوانٍ؛ لا داعي لتشغيل yt-dlp في كل مرة.
-  if (!force && statusCache.value && Date.now() - statusCache.at < STATUS_TTL) return statusCache.value;
+  const ttl = statusCache.value?.ok ? STATUS_TTL : STATUS_FAIL_TTL;
+  if (!force && statusCache.value && Date.now() - statusCache.at < ttl) return statusCache.value;
   let value;
   try {
     const { stdout } = await exec(YTDLP, ["--version"], { timeout: 8000 });
@@ -272,6 +304,17 @@ export async function ytdlpStatus(force = false) {
   }
   statusCache = { at: Date.now(), value };
   return value;
+}
+
+/** كلمة سر الرابط المحمي: نص قصير بلا محارف تحكم. محرف NUL كان يُفشل
+ *  spawn بعد حجز خانة تزامن ⇒ أربعة طلبات كهذه توقف طابور التحميل كله. */
+function normalizePassword(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const text = typeof value === "number" ? String(value) : value;
+  // eslint-disable-next-line no-control-regex
+  if (typeof text !== "string" || text.length > 256 || /[\x00-\x1F\x7F]/.test(text))
+    throw httpError(400, "كلمة سر الرابط غير صالحة");
+  return text;
 }
 
 /**
@@ -287,18 +330,18 @@ export function buildYtdlpArgs(jobId, {
   if (!["mp4", "webm", "mkv", "mp3", "gif"].includes(format))
     throw httpError(400, `صيغة غير مدعومة: ${format}`);
   const out = path.join(DOWNLOAD_DIR, `${jobId}.%(ext)s`);
-  const n = Math.min(Math.max(Number(threads) || 8, 1), 16);
-  //مع aria2c: نخفّف --concurrent-fragments ولا فائدة من إيقافه،
-  // لكن التجزئة الحقيقية للملف الواحد تصبح على عاتق aria2c (-x/-s).
+  const n = Math.min(Math.max(Math.trunc(Number(threads)) || 8, 1), 16);
+  const videoPassword = normalizePassword(password);
+  const aria2 = aria2cCommand();
   const args = [
     "--newline", "--progress", "--no-warnings", "--no-playlist",
     "--concurrent-fragments", String(n),
-    ...(aria2cCommand() ? aria2Args(n) : []),
+    ...(aria2 ? aria2Args(aria2, n) : []),
     "--retries", "10", "--fragment-retries", "10",
     "--extractor-retries", "5", "--retry-sleep", "linear=1::5",
     "--socket-timeout", "30",
-    "--continue", //استئناف التحميل بعد الانقطاع
-// بلا محرّك JS يفشل يوتيوب برسالة "The page needs to be reloaded"
+    "--continue", // استئناف التحميل بعد الانقطاع
+    // بلا محرّك JS يفشل يوتيوب برسالة "The page needs to be reloaded"
     ...jsRuntimeArgs(),
     ...proxyArgs(),
     "-o", out,
@@ -326,17 +369,18 @@ export function buildYtdlpArgs(jobId, {
     const cont = ["mp4", "webm", "mkv"].includes(format) ? format : "mp4";
     const vcodec = format === "mp4" ? "[vcodec^=avc1][ext=mp4]" : "";
     // الصوت: m4a/AAC داخل mp4 هو الأوسع توافقاً (opus داخل mp4 لا يشغّله
-    // QuickTime وأجزاء من أندرويد). نفضّله ثم نترك ba/b behindه.
+    // QuickTime وأجزاء من أندرويد). نفضّله ثم نترك البدائل خلفه.
     const audio = format === "mp4" ? "bestaudio[ext=m4a]/bestaudio" : "bestaudio";
     args.push(
       "-f",
       // 1) avc1/mp4 + m4a (الأوسع توافقاً)  2) أي ترميز بنفس الارتفاع  3) best المدمج
-      `bestvideo${vcodec}[height<=${h}]+${audio}/bestvideo[height<=${h}]+${audio}/best[height<=${h}]`,
+      // 4) مواقع لا تعلن الارتفاع إطلاقاً (<=? يقبل المجهول) بدل محاولة أولى فاشلة دائماً
+      `bestvideo${vcodec}[height<=${h}]+${audio}/bestvideo[height<=${h}]+${audio}/best[height<=${h}]/best[height<=?${h}]`,
     );
     args.push("--merge-output-format", cont);
   }
 
-  if (password) args.push("--video-password", password); //روابط محمية
+  if (videoPassword) args.push("--video-password", videoPassword); // روابط محمية
   if (trimStart !== "" || trimEnd !== "") {
     //قص قبل التحميل: --download-sections "*10-60"
     const s = toSeconds(trimStart);
@@ -346,8 +390,12 @@ export function buildYtdlpArgs(jobId, {
     args.push("--download-sections", `*${s}-${e}`);
   }
   if (subs && format !== "mp3") {
-    //دمج الترجمة
-    args.push("--write-subs", "--write-auto-subs", "--sub-langs", "all", "--embed-subs");
+    // دمج الترجمة داخل الفيديو. no-keep-subs يحذف ملفات .vtt بعد دمجها،
+    // و--ignore-errors يمنع فشل لغة واحدة (429) من إسقاط التحميل كله.
+    args.push(
+      "--write-subs", "--write-auto-subs", "--sub-langs", SUB_LANGS, "--embed-subs",
+      "--compat-options", "no-keep-subs", "--ignore-errors",
+    );
   }
   return args;
 }
@@ -362,6 +410,13 @@ const INFO_CACHE_MAX = 200;
 
 /** نمط حاجز "إثبات إنسان" على يوتيوب (شائع جداً من عناوين مراكز البيانات). */
 const WALL_RE = /Sign in to confirm|not a bot|Failed to extract (any )?player/i;
+const WALL_MESSAGE = "يوتيوب يحجب عنوان خادمنا حالياً (فحص «لست روبوت») — جرّب لاحقاً أو رابطاً من موقع آخر؛ بقية المواقع تعمل.";
+/** تلميح للمشغّل في السجل فقط: الزائر لا يستطيع ضبط بيئة الخادم. */
+const wallHint = () => console.warn(
+  COOKIES
+    ? "[yt-dlp] يوتيوب رفض الكوكيز الحالية — أعد تصدير ملف كوكيز جديد"
+    : "[yt-dlp] حاجز يوتيوب — اضبط YTDLP_COOKIES_B64 (أو YTDLP_PROXY) لتجاوزه",
+);
 
 export async function getVideoInfo(url) {
   const safe = await assertUrl(url);
@@ -371,7 +426,7 @@ export async function getVideoInfo(url) {
   let lastErr = null;
   let wallFlagged = false;
   let attempt = 0;
-  for (const extra of YT_FALLBACKS) {
+  for (const extra of clientsFor(safe)) {
     //عند حاجز IP مُسجَّل (not a bot): فشلت المحاولتان الأوليان وسيفشل
     // الباقي بالمثل — لا نحرق 5× 20ث+ (كان التحليل يعلق ~2 دقيقة). نوقف فوراً
     // ونُعطي رسالة واضحة. أما الأعطال المؤقتة العادية فنُكمل الشلال كاملاً.
@@ -402,11 +457,10 @@ export async function getVideoInfo(url) {
   const stderr = lastErr?.stderr || "";
   let message;
   if (lastErr?.code === "ENOENT") {
-    message = "yt-dlp غير مثبّت على السيرفر — اضبط YTDLP_BIN في .env";
+    message = "محرك التحميل غير مثبّت على الخادم";
   } else if (wallFlagged) {
-    message = COOKIES
-      ? "يوتيوب يرفض طلبنا حتى مع الكوكيز الحالية — أعِد تصدير ملف كوكيز جديد (انتهت صلاحيته أو حُظر الحساب) أو جرّب رابطاً من موقع آخر."
-      : "يوتيوب يحجب عنوان خادمنا (فحص \"لست روبوت\") — فعّل ملف الكوكيز YTDLP_COOKIES_B64 في الإعدادات ثم أعد المحاولة، أو جرّب رابطاً من موقع آخر. أما بقية المواقع فتعمل فوراً.";
+    wallHint();
+    message = WALL_MESSAGE;
   } else {
     message = explainFailure(stderr, lastErr?.code);
   }
@@ -414,26 +468,30 @@ export async function getVideoInfo(url) {
   throw httpError(422, message);
 }
 
-/**معلومات قائمة تشغيل/قناة (سريع عبر flat-playlist) */
+/** سقف عناصر القائمة: قناة بآلاف الفيديوهات كانت تتجاوز ذاكرة الرد فيفشل الطلب كله. */
+const MAX_PLAYLIST = Math.max(1, Number(process.env.PLAYLIST_MAX_ITEMS) || 500);
+
+/** معلومات قائمة تشغيل/قناة (سريع عبر flat-playlist) */
 export async function getPlaylist(url) {
   const safe = await assertUrl(url);
   try {
     const { stdout } = await exec(
-      YTDLP, ["--flat-playlist", "-J", "--no-warnings", ...jsRuntimeArgs(), ...proxyArgs(), ...(COOKIES ? ["--cookies", COOKIES] : []), safe],
+      YTDLP, ["--flat-playlist", "-J", "--no-warnings", "--playlist-end", String(MAX_PLAYLIST + 1), ...jsRuntimeArgs(), ...proxyArgs(), ...(COOKIES ? ["--cookies", COOKIES] : []), safe],
       { timeout: 60000, maxBuffer: 32 * 1024 * 1024 }
     );
     const data = JSON.parse(stdout);
-    const entries = (data.entries || []).filter(Boolean).map((e) => ({
+    const found = (data.entries || []).filter(Boolean);
+    const entries = found.slice(0, MAX_PLAYLIST).map((e) => ({
       id: e.id, title: e.title || e.id,
       url: e.url || e.webpage_url || (e.id ? `https://www.youtube.com/watch?v=${e.id}` : ""),
       duration: e.duration || 0,
     }));
     if (!entries.length) throw httpError(422, "لم يُعثر على فيديوهات في هذا الرابط");
-    return { title: data.title || "Playlist", count: entries.length, entries };
+    return { title: data.title || "Playlist", count: entries.length, truncated: found.length > MAX_PLAYLIST, entries };
   } catch (e) {
     if (e.status) throw e;
     const message = e.code === "ENOENT"
-      ? "yt-dlp غير مثبّت على السيرفر — اضبط YTDLP_BIN في .env"
+      ? "محرك التحميل غير مثبّت على الخادم"
       : explainFailure(e.stderr || "", e.code);
     console.error("[yt-dlp playlist] failed:", message);
     throw httpError(422, message);
@@ -443,15 +501,17 @@ export async function getPlaylist(url) {
 /** بدء مهمة تحميل حقيقية (تعمل في الخلفية، تُراقب عبر GET /api/job/:id) */
 export async function queueDownload(url, opts = {}) {
   const safe = await assertUrl(url);
-  const jobId = `job_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  if (activeCount >= MAX_CONCURRENT && waiting.length >= MAX_WAITING)
+    throw httpError(503, "الطابور ممتلئ — جرّب بعد قليل");
+  // المعرّف هو السرّ الوحيد لرابط /files العام ⇒ عشوائية تعمية لا Math.random.
+  const jobId = `job_${Date.now().toString(36)}_${crypto.randomBytes(9).toString("hex")}`;
   const args = buildYtdlpArgs(jobId, opts);
   const job = {
     jobId, url: safe, status: "queued", stage: "queued", progress: 0,
     quality: opts.quality || "1080p", format: opts.format || "mp4",
-    //خيارات GIF التي اختارها المستخدم — تُستخدم بعد انتهاء التنزيل.
-    //كانت hardcoded ({0, 4s, 480}) ⇒ كل خيارات المستخدم في الواجهة بلا أثر!
+    // خيارات GIF التي اختارها المستخدم — تُستخدم بعد انتهاء التنزيل.
     gif: opts.format === "gif" ? clampGifArgs(opts.gif || {}) : null,
-    file: null, fileName: null, fileUrl: null, size: 0, error: null, notice: null,
+    fileName: null, fileUrl: null, size: 0, error: null, notice: null,
     progressInfo: { pct: 0, size: null, speed: null, eta: null },
     userId: opts.userId || null, createdAt: Date.now(),
   };
@@ -479,7 +539,7 @@ const MAX_WAITING = Number(process.env.YTDLP_MAX_WAITING || 100);
 
 function pumpQueue() {
   while (activeCount < MAX_CONCURRENT && waiting.length) {
-    const     next = waiting.shift();
+    const next = waiting.shift();
     activeCount++;
     _slots.add(next.job.jobId);
     runAttempt(next.job, next.args, 0);
@@ -505,9 +565,7 @@ function releaseSlot(jobId) {
 function enqueue(job, args) {
   // سقف الطابور: بلا حدّ يستطيع زائر واحد ملء الذاكرة بمئات المهام المعلّقة.
   if (waiting.length >= MAX_WAITING) {
-    job.status = "error";
-    job.stage = "error";
-    job.error = "الطابور ممتلئ — جرّب بعد قليل";
+    failJob(job, "الطابور ممتلئ — جرّب بعد قليل");
     return;
   }
   job.status = "queued";
@@ -522,8 +580,76 @@ function runJob(job, args) {
   runAttempt(job, args, 0);
 }
 
-/**_backoff بالثواني لكل محاولة */
+/** التراجع (بالميلي ثانية) قبل كل محاولة */
 const BACKOFF = [0, 4_000, 12_000, 30_000];
+const EMPTY_PROGRESS = () => ({ pct: 0, size: null, speed: null, eta: null });
+const FINISHED = new Set(["done", "error", "cancelled"]);
+
+function stopTimers(job) {
+  for (const key of ["stallTimer", "deadline", "retryTimer"]) {
+    if (!job[key]) continue;
+    clearTimeout(job[key]); // clearTimeout يُلغي setInterval أيضاً في Node
+    delete job[key];
+  }
+}
+
+/** نهاية فاشلة واحدة لكل المسارات: تحرّر الخانة دائماً فلا يتجمّد الطابور. */
+function failJob(job, message) {
+  stopTimers(job);
+  job.status = "error";
+  job.stage = "error";
+  job.error = message;
+  job.notice = null;
+  job.finishedAt = Date.now();
+  releaseSlot(job.jobId);
+}
+
+function markCancelled(job) {
+  stopTimers(job);
+  job.status = "cancelled";
+  job.stage = "cancelled";
+  job.error = "أُلغيت المهمة";
+  job.notice = null;
+  job.finishedAt = Date.now();
+}
+
+/** جدولة محاولة تالية مع إعادة ضبط التقدّم. */
+function retryLater(job, args, attempt, waitMs, notice) {
+  job.stage = "retrying";
+  job.progress = 0;
+  job.progressInfo = EMPTY_PROGRESS();
+  job.error = null;
+  job.notice = notice;
+  job.retryTimer = setTimeout(() => {
+    delete job.retryTimer;
+    if (job.status !== "cancelled") runAttempt(job, args, attempt);
+  }, waitMs);
+}
+
+/**
+ * إنهاء العملية وكل أبنائها. yt-dlp يشغّل aria2c وffmpeg كعمليات منفصلة؛
+ * قتله وحده كان يتركهما يكملان التنزيل بعد أن يرى المستخدم «أُلغيت المهمة».
+ */
+function killTree(child, signal = "SIGTERM") {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  const direct = () => { try { child.kill(signal); } catch { /* انتهت أصلاً */ } };
+  if (process.platform === "win32") {
+    try {
+      spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", direct);
+    } catch { direct(); }
+    return;
+  }
+  try { process.kill(-child.pid, signal); } catch { direct(); }
+}
+
+/** إيقاف كل التحميلات الجارية — عند إغلاق الخادم حتى لا تبقى عمليات يتيمة. */
+export function stopAllJobs() {
+  waiting.length = 0;
+  for (const job of jobs.values()) {
+    stopTimers(job);
+    if (job.child) killTree(job.child, "SIGKILL");
+  }
+}
 
 /**
  * محاولة واحدة: تشغيل yt-dlp بعميل يوتيوب محدد.
@@ -535,21 +661,30 @@ function runAttempt(job, args, attempt) {
   job.stage = "downloading";
   job.attempt = attempt + 1;
   job.notice = null;
-  job.progressInfo = { pct: 0, size: null, speed: null, eta: null };
+  job.progressInfo = EMPTY_PROGRESS();
+  const clients = clientsFor(job.url);
+  const site = isYouTubeUrl(job.url) ? "يوتيوب" : "الموقع";
   const stderrTail = [];
   let child;
   try {
     // "--" يمنع تفسير الرابط كخيار إن بدأ بشرطة
-    const client = YT_FALLBACKS[attempt] || YT_FALLBACKS[0];
-    child = spawn(YTDLP, [...args, ...client, "--", job.url], {
-      timeout: 1000 * 60 * 60,
+    child = spawn(YTDLP, [...args, ...(clients[attempt] || []), "--", job.url], {
       windowsHide: true,
+      // مجموعة عمليات مستقلة على Linux/macOS ⇒ killTree يصل إلى الأبناء
+      detached: process.platform !== "win32",
     });
   } catch (e) {
-    job.status = "error"; job.error = e.code === "ENOENT" ? "yt-dlp غير مثبّت على السيرفر" : String(e.message);
+    // spawn يرمي فوراً على وسيطة غير صالحة: بلا تحرير الخانة هنا يتجمّد الطابور.
+    console.error(`[job ${job.jobId}] spawn:`, e?.message || e);
+    failJob(job, "تعذّر تشغيل محرك التحميل — تحقّق من الخيارات المدخلة");
     return;
   }
   job.child = child;
+  job.deadline = setTimeout(() => {
+    job.timedOut = true;
+    killTree(child, "SIGKILL");
+  }, JOB_MAX_RUNTIME);
+  job.deadline.unref?.();
 
   /*حارس التجمّد: يوتيوب أحياناً يقطع الاتصال بصمت بلا أي سطر خروج —
      كان التحميل يعلق "جارٍ التحميل" بنسبة 0% حتى ساعة كاملة بلا تفسير.
@@ -563,68 +698,77 @@ function runAttempt(job, args, attempt) {
     if (Date.now() - lastLineAt <= STALL_MS) return;
     job.stalled = true;
     console.warn(`[job ${job.jobId}] لا بيانات من الموقع منذ ${STALL_MS / 1000}s — إيقاف ومحاولة عميل بديل`);
-    try { child.kill("SIGKILL"); } catch { /* قد يكون انتهى قبل الكيل */ }
+    killTree(child, "SIGKILL");
   }, 10000);
+  job.stallTimer.unref?.();
 
-  const onData = (d) => {
+  // الدفعة قد تنتهي وسط سطر، وaria2c يفصل تحديثاته بـ\r لا \n ⇒ نحتفظ بالبقية.
+  const lineReader = () => {
+    let rest = "";
+    return (chunk) => {
+      const lines = (rest + String(chunk)).split(/[\r\n]+/);
+      rest = lines.pop().slice(-4000);
+      onLines(rest ? [...lines, rest] : lines);
+    };
+  };
+  const onLines = (lines) => {
     lastLineAt = Date.now();
-    const text = String(d);
-    for (const line of text.split(/\r?\n/)) {
+    for (const line of lines) {
       if (parseProgress(job, line)) continue;
       if (/\[Merger\]|\[ExtractAudio\]|\[Metadata\]|\[Fixups\]|\[EmbedSubtitle\]|\[VideoConvertor\]/.test(line)) {
         job.stage = "processing"; // مرحلة ما بعد التحميل (دمج/صوت/ترجمة)
         continue;
       }
-      if (/^\s*(ERROR|WARNING):/.test(line) && stderrTail.length < 40) stderrTail.push(line.trim());
+      const text = line.trim();
+      if (/^(ERROR|WARNING):/.test(text) && stderrTail.at(-1) !== text) {
+        // سطر وصل على دفعتين: النسخة الأطول تستبدل المبتورة
+        if (stderrTail.length && text.startsWith(stderrTail.at(-1))) stderrTail.pop();
+        stderrTail.push(text);
+        if (stderrTail.length > 40) stderrTail.shift();
+      }
     }
   };
-  child.stdout?.on("data", onData);
-  child.stderr?.on("data", onData);
+  child.stdout?.on("data", lineReader());
+  child.stderr?.on("data", lineReader());
 
   child.on("error", (e) => {
-    job.status = "error";
-    job.error = e.code === "ENOENT" ? "yt-dlp غير مثبّت على السيرفر — اضبط YTDLP_BIN في .env" : String(e.message);
-    releaseSlot(job.jobId);
+    console.error(`[job ${job.jobId}] yt-dlp:`, e?.message || e);
+    delete job.child;
+    failJob(job, e.code === "ENOENT" ? "محرك التحميل غير مثبّت على الخادم" : "تعذّر تشغيل محرك التحميل");
   });
 
   child.on("close", (code, signal) => {
     delete job.child;
-    if (job.stallTimer) { clearInterval(job.stallTimer); delete job.stallTimer; }
-    if (job.status === "cancelled") { releaseSlot(job.jobId); return; }
+    stopTimers(job);
+    if (job.status === "cancelled") { removeJobFiles(job.jobId); releaseSlot(job.jobId); return; }
+    if (job.status === "error") { releaseSlot(job.jobId); return; }
     if (code === 0) {
-      finishJob(job, stderrTail).catch((e) => {
-        job.status = "error";
-        job.error = e.message || "فشل إنهاء الملف";
-      }).finally(() => releaseSlot(job.jobId));
+      finishJob(job, stderrTail)
+        .catch((e) => {
+          console.error(`[job ${job.jobId}] finish:`, e?.message || e);
+          failJob(job, "فشل إنهاء الملف");
+        })
+        .finally(() => releaseSlot(job.jobId));
       return;
     }
-    if (job.status === "error") { releaseSlot(job.jobId); return; }
-    if (signal === "SIGTERM" || signal === "SIGKILL") {
-      //تجمّد/قتل من حارس التجمّد ⇒ إعادة محاولة بعميل بديل قبل إظهار الخطأ
-      if (job.stalled) {
-        delete job.stalled;
-        if (attempt + 1 < YT_FALLBACKS.length) {
-          job.stage = "retrying";
-          job.progress = 0;
-          job.progressInfo = { pct: 0, size: null, speed: null, eta: null };
-          job.error = null;
-          job.notice = `التحميل تجمّد (الموقع توقف عن الإرسال) — إعادة محاولة بعميل بديل (${attempt + 2}/${YT_FALLBACKS.length})`;
-          job.retryTimer = setTimeout(() => {
-            delete job.retryTimer;
-            if (job.status !== "cancelled") runAttempt(job, args, attempt + 1);
-          }, 2000);
-          return;
-        }
-        job.status = "error";
-        job.error = "توقّف مصدر الفيديو عن إرسال البيانات ولم تنجح المحاولات — جرّب لاحقاً أو رابطاً آخر";
-        releaseSlot(job.jobId);
+    // العلَم يسبق فحص الإشارة: taskkill على Windows يُنهي بلا signal أصلاً.
+    if (job.timedOut) {
+      delete job.timedOut;
+      removeJobFiles(job.jobId);
+      failJob(job, "تجاوز التحميل المدة القصوى — جرّب جودة أقل أو مقطعاً أقصر");
+      return;
+    }
+    if (job.stalled) {
+      delete job.stalled;
+      if (attempt + 1 < clients.length) {
+        retryLater(job, args, attempt + 1, 2000,
+          `التحميل تجمّد (الموقع توقف عن الإرسال) — إعادة محاولة (${attempt + 2}/${clients.length})`);
         return;
       }
-      job.status = "error";
-      job.error = "أُلغيت المهمة";
-      releaseSlot(job.jobId);
+      failJob(job, "توقّف مصدر الفيديو عن إرسال البيانات ولم تنجح المحاولات — جرّب لاحقاً أو رابطاً آخر");
       return;
     }
+    if (signal) { failJob(job, "توقّف التحميل قبل اكتماله"); return; }
 
     //يوتيوب رفض العميل الحالي؟ جرّب عميلاً بديلاً قبل إظهار الخطأ
     const raw = stderrTail.join("\n");
@@ -635,16 +779,8 @@ function runAttempt(job, args, attempt) {
       const relaxed = relaxFormatArgs(args, job.format);
       if (relaxed !== args) {
         job.formatRelaxed = true;
-        job.stage = "retrying";
-        job.progress = 0;
-        job.progressInfo = { pct: 0, size: null, speed: null, eta: null };
-        job.error = null;
-        job.notice = "الجودة المطلوبة غير متاحة لهذا الفيديو — جارٍ التحميل بأفضل صيغة متاحة";
         console.warn(`[job ${job.jobId}] الصيغة غير متاحة — إعادة محاولة بمحدد متساهل`);
-        job.retryTimer = setTimeout(() => {
-          delete job.retryTimer;
-          if (job.status !== "cancelled") runAttempt(job, relaxed, attempt);
-        }, 300);
+        retryLater(job, relaxed, attempt, 300, "الجودة المطلوبة غير متاحة لهذا الفيديو — جارٍ التحميل بأفضل صيغة متاحة");
         return;
       }
     }
@@ -652,42 +788,29 @@ function runAttempt(job, args, attempt) {
     //حاجز "لست روبوت" (IP مُسجَّل): بعد محاولتين سيفشل الباقي بالمثل —
     // ننهي بسرعة برسالة واضحة بدل دقائق من الانتظار بلا فائدة.
     if (attempt >= 2 && WALL_RE.test(raw)) {
-      job.status = "error";
-      job.error = COOKIES
-        ? "يوتيوب يرفض تلبية طلبنا (فحص روبوت) حتى مع كوكيزنا الحالية — أعِد تصدير كوكيز جديد أو جرّب رابطاً من موقع آخر."
-        : "يوتيوب يحجب عنوان خادمنا (فحص \"لست روبوت\") — فعّل ملف الكوكيز YTDLP_COOKIES_B64 ثم أعد المحاولة، أو جرّب رابطاً من موقع آخر.";
-      releaseSlot(job.jobId);
+      wallHint();
+      failJob(job, WALL_MESSAGE);
       return;
     }
 
-    if (attempt + 1 < YT_FALLBACKS.length && isUpstreamBlock(raw)) {
+    if (attempt + 1 < clients.length && isUpstreamBlock(raw)) {
       const wait = BACKOFF[Math.min(attempt + 1, BACKOFF.length - 1)];
-      job.stage = "retrying";
-      job.progress = 0;
-      job.progressInfo = { pct: 0, size: null, speed: null, eta: null };
-      job.error = null;
-      job.notice = `يوتيوب حظر المحاولة ${attempt + 1} — إعادة محاولة بعميل بديل بعد ${Math.round(wait / 1000)} ثانية`;
-      console.warn(`[job ${job.jobId}] يوتيوب رفض المحاولة ${attempt + 1} — إعادة محاولة بعميل بديل بعد ${wait / 1000}s`);
-      job.retryTimer = setTimeout(() => {
-        delete job.retryTimer;
-        if (job.status !== "cancelled") runAttempt(job, args, attempt + 1);
-      }, wait);
+      console.warn(`[job ${job.jobId}] ${site} رفض المحاولة ${attempt + 1} — إعادة محاولة بعد ${wait / 1000}s`);
+      retryLater(job, args, attempt + 1, wait,
+        `${site} رفض المحاولة ${attempt + 1} — إعادة محاولة بعد ${Math.round(wait / 1000)} ثانية`);
       return;
     }
 
-    job.status = "error";
-    job.error = explainFailure(raw, code);
+    failJob(job, explainFailure(raw, code));
     console.error(`[job ${job.jobId}] failed (${code}):`, job.error);
-    releaseSlot(job.jobId);
   });
 }
 
 /** إنهاء المهمة: يجد الملف، ويحوّله إلى GIF إن لزم، ويسجّل الحجم */
 async function finishJob(job, stderrTail) {
-  let file = findJobFile(job.jobId);
+  let file = findJobMedia(job.jobId, job.format);
   if (!file) {
-    job.status = "error";
-    job.error = explainFailure(stderrTail.join("\n"), 0) || "اكتمل yt-dlp لكن لم يُنتج ملفاً";
+    failJob(job, explainFailure(stderrTail.join("\n"), 0));
     return;
   }
   if (job.format === "gif") {
@@ -696,10 +819,16 @@ async function finishJob(job, stderrTail) {
       //نحوّل المقطع المنزَّل إلى GIF بنفس خيارات المستخدم (start/duration/
       // width/fps/dither/loop/speed) — مُقيَّدة بـ clampGifArgs عند إنشاء المهمة.
       const g = await videoToGif(job.jobId, job.gif || {});
-      file = g.file;
+      file = path.join(DOWNLOAD_DIR, g.file);
     } catch (e) {
-      job.status = "error";
-      job.error = "تعذّر تحويل الفيديو إلى GIF: " + (e.message || "خطأ FFmpeg");
+      if (job.status !== "cancelled")
+        failJob(job, "تعذّر تحويل الفيديو إلى GIF: " + (e?.expose ? e.message : "خطأ FFmpeg"));
+      return;
+    }
+    // أُلغيت أثناء التحويل: لا نعيد إحياء مهمة قال المستخدم إنها انتهت.
+    if (job.status === "cancelled") {
+      try { fs.unlinkSync(file); } catch { /* حُذف */ }
+      removeJobFiles(job.jobId);
       return;
     }
   }
@@ -708,7 +837,8 @@ async function finishJob(job, stderrTail) {
   job.status = "done";
   job.stage = "done";
   job.progress = 100;
-  job.file = file;
+  job.notice = null;
+  job.finishedAt = Date.now();
   job.fileName = path.basename(file);
   job.fileUrl = `/files/${path.basename(file)}`;
   job.size = size;
@@ -719,63 +849,48 @@ async function finishJob(job, stderrTail) {
 export function cancelJob(id) {
   const j = jobs.get(id);
   if (!j) return false;
-  if (["done", "error", "cancelled"].includes(j.status)) return false;
+  if (FINISHED.has(j.status)) return false;
   // إن كانت في طابور الانتظار ⇒ أخرجها منه (وإلا شغلتها الخانة لاحقاً)
   const qi = waiting.findIndex((w) => w.job.jobId === id);
   if (qi !== -1) {
     waiting.splice(qi, 1);
-    j.status = "cancelled";
-    j.stage = "cancelled";
-    j.error = "أُلغيت المهمة";
+    markCancelled(j);
     return true;
   }
-  if (j.retryTimer) {
-    clearTimeout(j.retryTimer);
-    delete j.retryTimer;
-    j.status = "cancelled";
-    j.stage = "cancelled";
-    j.error = "أُلغيت المهمة";
-    cleanupPartials(j.jobId);
-    releaseSlot(j.jobId);
-    return true;
-  }
+  markCancelled(j);
   if (j.child) {
-    j.status = "cancelled";
-    j.stage = "cancelled";
-    j.error = "أُلغيت المهمة";
-    try { j.child.kill("SIGTERM"); } catch {}
-    setTimeout(() => {
-      try { j.child?.kill("SIGKILL"); } catch {}
-      cleanupPartials(j.jobId);
-    }, 3000).unref?.();
+    // حدث close يحذف الملفات ويحرّر الخانة بعد موت العملية فعلاً
+    // (على Windows تبقى الملفات مقفلة حتى ذلك الحين).
+    killTree(j.child, "SIGTERM");
+    setTimeout(() => killTree(j.child, "SIGKILL"), 3000).unref?.();
     return true;
   }
-  j.status = "cancelled";
-  j.stage = "cancelled";
-  j.error = "أُلغيت المهمة";
-  cleanupPartials(j.jobId);
+  removeJobFiles(j.jobId);
   releaseSlot(j.jobId);
   return true;
 }
 
-/** حذف الملفات الناقصة (.part) حتى لا تتراكم مساحة القرص */
-function cleanupPartials(jobId) {
-  try {
-    for (const f of fs.readdirSync(DOWNLOAD_DIR)) {
-      if (f.startsWith(jobId + ".") && (f.endsWith(".part") || f.endsWith(".ytdl"))) {
-        try { fs.unlinkSync(path.join(DOWNLOAD_DIR, f)); } catch {}
-      }
-    }
-  } catch {}
-}
-
 /** الإصدار العام للمهمة — نقطة واحدة للتسلسل.
- *  نستبعد: child (عملية yt-dlp حيّة)، retryTimer و stallTimer (كائنات Node حيّة،
+ *  نستبعد: child (عملية yt-dlp حيّة)، والمؤقّتات (كائنات Node حيّة،
  *  و JSON.stringify عليها يرمي "Converting circular structure to JSON" فيفشل
  *  /api/job/:id و /api/admin/jobs)، و userId (لا يُعرض للعملاء). */
 export function publicJob(j) {
-  const { child, retryTimer, stallTimer, userId, ...pub } = j;
+  const { child, retryTimer, stallTimer, deadline, userId, ...pub } = j;
   return pub;
+}
+
+/** ينتظر انتهاء مهمة (للبوتات التي لا تستطلع التقدّم بنفسها). null عند المهلة. */
+export function waitForJob(id, { timeoutMs = JOB_MAX_RUNTIME, everyMs = 2000 } = {}) {
+  const until = Date.now() + timeoutMs;
+  return new Promise((resolve) => {
+    const check = () => {
+      const j = jobs.get(id);
+      if (!j || FINISHED.has(j.status)) return resolve(j ? publicJob(j) : null);
+      if (Date.now() >= until) return resolve(null);
+      setTimeout(check, everyMs).unref?.();
+    };
+    check();
+  });
 }
 
 /** حالة مهمة */
@@ -792,33 +907,23 @@ export function getJobRecord(id) {
   return jobs.get(id) || null;
 }
 
-function findJobFile(jobId) {
-  try {
-    const files = fs.readdirSync(DOWNLOAD_DIR).filter((f) => f.startsWith(jobId + ".") && !f.endsWith(".part"));
-    if (!files.length) return null;
-    return path.join(DOWNLOAD_DIR, files.sort().at(-1));
-  } catch { return null; }
-}
-
 /** قائمة كل المهام (للوحة الإدارة) — عبر publicJob حتى لا يتسرّب retryTimer */
 export function listJobs() {
   return [...jobs.values()].map(publicJob);
 }
 
-/** منع تسريب الذاكرة: حذف المهام المنتهية القديمة */
-function pruneJobs() {
-  const now = Date.now();
-  // لا نحذف مهمة ما زالت في الطابور وإلا يبقى مرجعها بلا سجل حالة.
-  const queued = new Set(waiting.map((w) => w.job.jobId));
-  for (const [id, j] of jobs) {
-    if (!queued.has(id) && !j.child && now - j.createdAt > JOB_TTL) jobs.delete(id);
-  }
-  if (jobs.size > MAX_JOBS) {
-    [...jobs.entries()]
-      .filter(([id]) => !queued.has(id))
-      .sort((a, b) => a[1].createdAt - b[1].createdAt)
-      .slice(0, jobs.size - MAX_JOBS)
-      .forEach(([id]) => jobs.delete(id));
+/** منع تسريب الذاكرة: حذف المهام المنتهية القديمة.
+ *  المهمة الجارية أو المنتظرة لا تُحذف أبداً، والعمر يُحسب من الانتهاء لا البدء
+ *  (تحميل طويل كان سجلّه يختفي فور اكتماله). */
+function pruneJobs(now = Date.now()) {
+  const finished = [...jobs.values()]
+    .filter((j) => FINISHED.has(j.status))
+    .sort((a, b) => (a.finishedAt || a.createdAt) - (b.finishedAt || b.createdAt));
+  let excess = jobs.size - MAX_JOBS;
+  for (const j of finished) {
+    if (excess <= 0 && now - (j.finishedAt || j.createdAt) <= JOB_TTL) break;
+    jobs.delete(j.jobId);
+    excess -= 1;
   }
 }
 

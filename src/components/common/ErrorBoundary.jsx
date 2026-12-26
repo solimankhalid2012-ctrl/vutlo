@@ -1,5 +1,6 @@
 import React from "react";
 import { reportRenderError } from "../../utils/errorReporter.js";
+import Icon from "../ui/Icon.jsx";
 
 /**
  * حارس الأخطاء: يمنع أي خطأ غير متوقع من تحويل الموقع إلى شاشة بيضاء.
@@ -33,7 +34,7 @@ export default class ErrorBoundary extends React.Component {
 
     // نرث اتجاه المستند (يضبطه LangContext على <html>) بدل فرض RTL على كل اللغات
     const dir = typeof document !== "undefined" ? document.documentElement.dir || "ltr" : "ltr";
-    const ar = dir === "rtl";
+    const ar = typeof document === "undefined" || (document.documentElement.lang || "ar").startsWith("ar");
     const txt = ar
       ? {
           title: "حدث خطأ غير متوقع",
@@ -54,10 +55,10 @@ export default class ErrorBoundary extends React.Component {
 
     return (
       //bg-void-950 غير موجود في Tailwind ⇒ الخلفية تبقى شفافة وتظهر صفحة بيضاء
-      // في الوضع الفاتح. bg-slate-950 existe دائماً في Tailwind القياسي.
+      // في الوضع الفاتح. bg-slate-950 موجود دائماً في Tailwind القياسي.
       <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-center" dir={dir}>
         <div className="card w-full max-w-lg p-8">
-          <div className="text-5xl"></div>
+          <div className="flex justify-center text-red-400"><Icon name="alert" size={44} /></div>
           <h1 className="mt-4 text-2xl font-black text-white">{txt.title}</h1>
           <p className="mt-2 text-sm text-white/60">{txt.body}</p>
 

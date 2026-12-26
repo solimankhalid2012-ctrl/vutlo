@@ -2,15 +2,37 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|files/|u/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self';base-uri 'self';object-src 'none';form-action 'self';frame-ancestors 'self';script-src 'self' 'sha256-oNT7OWkOi8QRFNbp9DA7k2F08BIQf5Uij15lkXgeSc0=' 'sha256-N2BWjZidzBhWt+HPWGJbEoja5vnNsyyFdjDMTcj3NrQ=';script-src-attr 'none';style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src 'self' data: https://fonts.gstatic.com;img-src 'self' data: blob: https:;media-src 'self' data: blob: https:;connect-src 'self';worker-src 'self' blob:;manifest-src 'self'"
+          "value": "default-src 'self';base-uri 'self';object-src 'none';form-action 'self';frame-ancestors 'self';script-src 'self' 'sha256-5Z6NYsVKB63wOHKyfIRpOLZwhPzImjRHto6SMHl6EyI=' 'sha256-N2BWjZidzBhWt+HPWGJbEoja5vnNsyyFdjDMTcj3NrQ=';script-src-attr 'none';style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src 'self' data: https://fonts.gstatic.com;img-src 'self' data: blob: https:;media-src 'self' data: blob: https:;connect-src 'self';worker-src 'self' blob:;manifest-src 'self'"
         },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ],
@@ -28,7 +50,7 @@
       "destination": "https://vutlo-api.onrender.com/files/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
   ]

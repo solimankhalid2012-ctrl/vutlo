@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import LegalPage from "../components/common/LegalPage.jsx";
 
 /** الشروط والأحكام — المحتوى في src/data/legal.js */

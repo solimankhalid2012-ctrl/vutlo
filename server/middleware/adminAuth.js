@@ -40,7 +40,7 @@ export function requireAdmin(req, res, next) {
  * التحقق من كلمة سر الأدمن.
  * - المفضّل: ADMIN_PASS_HASH (scrypt) — لا تُخزَّن الكلمة الصريحة إطلاقاً.
  * - للتطوير فقط: ADMIN_PASS_PLAIN للمقارنة.
- * - في الإنتاج بلا hash ⇒ يرفض (مفروض أن يكون resolveSecret قد أوقف الإقلاع أصلاً).
+ * - في الإنتاج بلا hash ⇒ يرفض (config/security.js يوقف الإقلاع قبل ذلك أصلاً).
  */
 export function verifyAdminPassword(password = "") {
   if (ADMIN_PASS_HASH) return verifyPassword(password, ADMIN_PASS_HASH).ok;

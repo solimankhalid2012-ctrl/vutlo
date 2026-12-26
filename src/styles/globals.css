@@ -150,7 +150,9 @@ body {
 
   /* ── Cards ── */
   .card {
-    @apply rounded-3xl bg-white/5 backdrop-blur-2xl
+    /* حشو افتراضي: بلا p-5 كانت نصوص ونماذج البطاقات تلتصق بحوافها. أي p-* أو
+       !p-* على العنصر يتغلّب عليه لأن utilities تأتي بعد components. */
+    @apply rounded-3xl p-5 bg-white/5 backdrop-blur-2xl
     border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)];
     transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
   }

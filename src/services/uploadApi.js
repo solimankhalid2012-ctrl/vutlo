@@ -2,9 +2,10 @@
 //
 //لماذا XHR لا fetch؟ fetch لا يعطي حدثاً لتقدّم الرفع، فيظهر شريط
 // التقدّم واقفاً عند 0% حتى ينتهي 200MB. XHR يمرّر onprogress بايت ببايت.
-const BASE = import.meta.env.VITE_API_URL || "";
-
 import { guestId } from "../utils/guest.js";
+import { langHeaders } from "../utils/lang.js";
+
+const BASE = import.meta.env.VITE_API_URL || "";
 
 /** سقف واحد كما يطبّقه الخادم (لا حسابات). `user` باقٍ للتوافق مع كود قديم. */
 export const UPLOAD_LIMITS = { guest: 50 * 1048576, user: 50 * 1048576 };
@@ -18,6 +19,7 @@ export function uploadFile(file, { onProgress, lang } = {}) {
     xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name || "file"));
     if (file.type) xhr.setRequestHeader("Content-Type", file.type);
     xhr.setRequestHeader("X-Guest-Id", guestId());
+    for (const [key, value] of Object.entries(langHeaders())) xhr.setRequestHeader(key, value);
 
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(Math.min(1, e.loaded / e.total));
@@ -51,7 +53,7 @@ const json = async (res, lang) => {
 /** تقرير المسح المخزّن (بلا بايتات) — لإعادة فتح الصفحة بلا رفع جديد */
 export const uploadMeta = (id, lang) =>
   fetch(`${BASE}/api/upload/${encodeURIComponent(id)}`, {
-    headers: { "X-Guest-Id": guestId() },
+    headers: { "X-Guest-Id": guestId(), ...langHeaders() },
   }).then((r) => json(r, lang));
 
 /**فيديو مرفوع ⇒ GIF برابط مؤقت */
@@ -61,13 +63,15 @@ export const gifFromUpload = (id, gif, lang) =>
     headers: {
       "Content-Type": "application/json",
       "X-Guest-Id": guestId(),
+      ...langHeaders(),
     },
     body: JSON.stringify({ id, gif }),
   }).then((r) => json(r, lang));
 
 /** رابط مطلق صالح للنسخ في كود المستخدم (‎<img src>‎ يحتاج كاملاً) */
 export const absoluteUrl = (rel) => {
-  const base = typeof window !== "undefined" ? window.location.origin : "";
+  // خادم منفصل (VITE_API_URL): الملف هناك لا على نطاق الواجهة
+  const base = BASE || (typeof window !== "undefined" ? window.location.origin : "");
   return /^https?:\/\//i.test(String(rel || "")) ? String(rel) : `${base}${rel || ""}`;
 };
 

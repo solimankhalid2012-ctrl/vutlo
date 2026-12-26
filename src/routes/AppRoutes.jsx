@@ -6,6 +6,7 @@ import Loader from "../components/common/Loader.jsx";
 import { isLang } from "../hooks/useLanguage.js";
 import { useLang } from "../context/LangContext.jsx";
 import CookieConsent from "../components/common/CookieConsent.jsx";
+import CanonicalTags from "../components/common/CanonicalTags.jsx";
 
 // تحميل كسول لبقية الصفحات (سرعة < 1.5s)
 const Download = lazy(() => import("../pages/Download.jsx"));
@@ -55,6 +56,7 @@ export default function AppRoutes() {
   const location = useLocation();
   return (
     <Suspense fallback={<Loader label="Vutlo…" />}>
+      <CanonicalTags pathname={location.pathname} />
       <PageTransition pathname={location.pathname}>
         <Routes location={location}>
           <Route path="/" element={<Home />} />

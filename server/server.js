@@ -2,7 +2,7 @@
 // Vutlo — Backend (Node + Express + yt-dlp + FFmpeg)
 // Endpoints: info | download | job | playlist | schedule | convert | compress | gif | docs | bot
 // ─────────────────────────────────────────────
-//يجب أن يكون أول استيراد — وإلا قُرئ YTDLP_BIN فارغاً (ESM hoisting)
+// يجب أن يكون أول استيراد — وإلا قُرئ YTDLP_BIN فارغاً (ESM hoisting)
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -12,22 +12,27 @@ import rateLimit from "express-rate-limit";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import { getVideoInfo, getPlaylist, queueDownload, getJob, getJobRecord, cancelJob, ytdlpStatus, queueDepth } from "./services/ytdlpService.js";
+import {
+  getVideoInfo, getPlaylist, queueDownload, getJob, getJobRecord, cancelJob,
+  ytdlpStatus, queueDepth, buildYtdlpArgs, stopAllJobs,
+} from "./services/ytdlpService.js";
 import { convertTo, compressVideo, videoToGif, clampGifArgs, ffmpegDepth } from "./services/ffmpegService.js";
-import { scheduleDownload, cancelSchedule, listSchedulesFor, restoreSchedules } from "./services/schedulerService.js";
+import { scheduleDownload, cancelSchedule, listSchedules, listSchedulesFor, restoreSchedules, stopSchedules } from "./services/schedulerService.js";
 import { handleTelegramUpdate } from "./services/telegramBot.js";
-import { initDb, db } from "./services/db.js";
+import { initDb, closeDb, db } from "./services/db.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import { optionalAdmin } from "./middleware/adminAuth.js";
 import { guestId } from "./middleware/guest.js";
 import { securityReport } from "./config/security.js";
-import { verifyWhatsappWebhook, whatsappPostAllowed, handleWhatsappUpdate } from "./services/whatsappService.js";
+import { verifyWhatsappWebhook, handleWhatsappUpdate } from "./services/whatsappService.js";
 import { validateEmail } from "./config/passwords.js";
-import { telegramWebhookOk, whatsappWebhookOk } from "./config/webhooks.js";
+import { telegramWebhookOk, whatsappPostOk } from "./config/webhooks.js";
+import { localizeErrors } from "./middleware/localize.js";
 import { ipKey, loginKey } from "./config/rateKeys.js";
 import { startRetention } from "./services/retention.js";
-import { saveToDesktop, jobIdFromFileName } from "./services/desktopSave.js";
+import { DOWNLOAD_DIR } from "./services/paths.js";
+import { saveToDesktop, jobIdFromFileName, desktopSaveAllowed } from "./services/desktopSave.js";
 import { resolveTrustedHops, clientIpFromRequest } from "./config/trustProxy.js";
 import { uploadApiRoutes, uploadPublicRoutes, uploadDocs } from "./routes/uploadRoutes.js";
 import { labScanRoutes } from "./routes/labScanRoutes.js";
@@ -57,7 +62,9 @@ const PORT = process.env.PORT || 4001;
 let safetyLogs = 0;
 const safetyNet = (label) => (err) => {
   safetyLogs += 1;
-  if (safetyLogs <= 5) console.error(`[safety] ${label}:`, err?.stack || err?.message || err);
+  // أول 20 كاملة ثم عيّنة: الصمت بعد خمسة أخطاء كان يخفي أعطالاً مستمرة
+  if (safetyLogs <= 20 || safetyLogs % 100 === 0)
+    console.error(`[safety #${safetyLogs}] ${label}:`, err?.stack || err?.message || err);
   if (safetyLogs > 2000) process.exit(1);
 };
 process.on("unhandledRejection", safetyNet("unhandledRejection"));
@@ -73,7 +80,7 @@ app.disable("x-powered-by");
 
 //تصحيح req.ip على مستوى الطلب قبل أي مستهلك (حدود، سجل، تقارير خطأ):
 // نأخذ trustedHops عنصراً من الطرف الأيمن فقط، فأي قيمة زرعها العميل في
-// X-Forwarded-For تُlocated على يسار عنوانه الحقيقي وتُهمَل.
+// X-Forwarded-For تقع على يسار عنوانه الحقيقي وتُهمَل.
 app.use((req, _res, next) => {
   Object.defineProperty(req, "ip", {
     value: clientIpFromRequest(req, TRUSTED_HOPS),
@@ -103,13 +110,31 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,    // يبقى الإنتاج بدون COEP (blob/media)
   frameguard: { action: "sameorigin" }, // X-Frame-Options: SAMEORIGIN
 }));
+// لا تستخدم الواجهة أياً من هذه الصلاحيات ⇒ نغلقها لأي سكربت أو إطار
+app.use((_req, res, next) => {
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  next();
+});
 app.use(cors({
-  origin: (process.env.CLIENT_URL || "http://localhost:5173").split(","),
+  origin: (process.env.CLIENT_URL || "http://localhost:5173").split(",").map((s) => s.trim()).filter(Boolean),
   credentials: true,
   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
 }));
 
-//الرفع + الرابط المؤقت: تُركَّب **قبل** express.json عمداً.
+// رسائل الخطأ بلغة الواجهة (X-Lang) — العربية هي الأصل
+app.use("/api", localizeErrors);
+
+// حد عام خفيف لكل الـAPI — قبل كل المسارات، وإلا بقي تقرير الرفع بلا حدّ
+const apiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: Number(process.env.API_MAX_PER_MIN || 120),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "طلبات كثيرة — تمهّل قليلاً" },
+});
+app.use("/api", apiLimiter);
+
+// الرفع + الرابط المؤقت: تُركَّب **قبل** express.json عمداً.
 // لو كانت بعده لأمرر express.json أي ملف مرفوع نوعه application/json
 // (فيلتهمه ويحوّله إلى كائن بدل Buffer، فيضيع الملف ويُرفض صامتاً).
 app.use("/api", uploadApiRoutes);
@@ -117,7 +142,11 @@ app.use("/api", uploadApiRoutes);
 // (سقف أكبر من base64 لرأس 256KB).
 app.use("/api", labScanRoutes);
 app.use(uploadPublicRoutes);
-app.use(express.json({ limit: "256kb" }));
+app.use(express.json({
+  limit: "256kb",
+  // توقيع Meta يُحسب على الجسم الخام لا على JSON بعد تحليله
+  verify: (req, _res, buf) => { if (req.originalUrl.startsWith("/api/bot/whatsapp")) req.rawBody = buf; },
+}));
 
 /** ينظّف أي نص قادم من المستخدم قبل تسجيله أو عرضه (يمنع حقن السجل).
  *  نستعمل [\x00-\x1F] بالأساس السداسي، فمحرّك lint يرفض \u في regex. */
@@ -152,17 +181,7 @@ const loginIpLimiter = rateLimit({
 // تسجيل الدخول الوحيد المتبقي هو الأدمن (الجمهور ضيوف بلا حسابات).
 app.use("/api/admin/login", loginIpLimiter, loginLimiter);
 
-//حد عام خفيف لكل الـAPI (يمنع إغراق أي نقطة)
-const apiLimiter = rateLimit({
-  windowMs: 60_000,
-  max: Number(process.env.API_MAX_PER_MIN || 120),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "طلبات كثيرة — تمهّل قليلاً" },
-});
-app.use("/api", apiLimiter);
-
-//حد أضيق على المسارات التي تشغّل yt-dlp (كل واحد عملية + شبكة)
+// حد أضيق على المسارات التي تشغّل yt-dlp أو FFmpeg (كل واحد عملية + شبكة/معالج)
 const heavyLimiter = rateLimit({
   windowMs: 60_000,
   max: Number(process.env.HEAVY_MAX_PER_MIN || 15),
@@ -170,7 +189,11 @@ const heavyLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "طلبات تحميل كثيرة — انتظر دقيقة" },
 });
-app.use(["/api/info", "/api/download", "/api/playlist", "/api/schedule"], heavyLimiter);
+// POST فقط: المسار نفسه يطابق DELETE /api/schedule/:id، والإلغاء لا يشغّل شيئاً
+app.use(
+  ["/api/info", "/api/download", "/api/playlist", "/api/schedule", "/api/convert", "/api/compress", "/api/gif"],
+  (req, res, next) => (req.method === "POST" ? heavyLimiter(req, res, next) : next()),
+);
 
 //نموذج التواصل: حد منفصل (spam)
 const contactLimiter = rateLimit({
@@ -261,6 +284,8 @@ const saveDesktopLimiter = rateLimit({
 });
 
 app.post("/api/save-desktop", saveDesktopLimiter, (req, res) => {
+  if (!desktopSaveAllowed(req.ip))
+    return res.status(403).json({ error: "الحفظ على سطح المكتب متاح فقط عند تشغيل Vutlo على جهازك" });
   const fileName = String(req.body?.file || "");
   const jobId = jobIdFromFileName(fileName);
   if (!jobId) return res.status(400).json({ error: "اسم ملف غير صالح" });
@@ -296,6 +321,7 @@ app.post("/api/schedule", async (req, res) => {
     const ADV_KEYS = ["password", "trimStart", "trimEnd", "subs", "threads"];
     const options = { quality, format };
     for (const k of ADV_KEYS) if (rest[k] !== undefined) options[k] = rest[k];
+    buildYtdlpArgs("job_check", options); // يرفض قصاً/كلمة سر غير صالحة الآن لا وقت التنفيذ
     const rec = await scheduleDownload({
       url, runAt, options, userId: guestId(req),
       idempotencyKey: req.get("idempotency-key") || "",
@@ -305,19 +331,15 @@ app.post("/api/schedule", async (req, res) => {
     res.status(e.status || 400).json({ error: publicError(e, "تعذّر حفظ الجدولة") });
   }
 });
-//كان يرجع كل الجدولات لأي زائر (تسريب روابط) وأي زائر يلغي أي مهمة.
+// صاحب التبويب يرى جدولاته فقط، والأدمن يرى الكل.
 app.get("/api/schedules", async (req, res) => {
   const isAdmin = !!optionalAdmin(req);
-  const owner = guestId(req) || "";
+  const owner = guestId(req);
+  if (!isAdmin && !owner) return res.json([]);
   // ندمج الذاكرة (المؤقّتات النشطة) مع القاعدة (ما حُفظ قبل إعادة التشغيل)
-  const rows = await db.listSchedules().catch(() => []);
-  const live = new Map(listSchedulesFor(owner).map((r) => [r.id, r]));
-  const merged = new Map();
-  for (const r of rows) {
-    if (!isAdmin && (!owner || r.userId !== owner)) continue;
-    merged.set(r.id, r);
-  }
-  for (const [id, r] of live) merged.set(id, { ...(merged.get(id) || {}), ...r });
+  const rows = await db.listSchedules(isAdmin ? {} : { userId: owner }).catch(() => []);
+  const merged = new Map(rows.map((r) => [r.id, r]));
+  for (const r of isAdmin ? listSchedules() : listSchedulesFor(owner)) merged.set(r.id, { ...merged.get(r.id), ...r });
   res.json([...merged.values()]);
 });
 app.delete("/api/schedule/:id", async (req, res) => {
@@ -368,12 +390,10 @@ app.post("/api/gif", async (req, res) => {
 // التحقق: ترويسة X-Telegram-Bot-Api-Secret-Token (المعتمدة من تيليجرام).
 app.post("/api/bot/telegram", (req, res) => {
   if (!telegramWebhookOk(req.headers["x-telegram-bot-api-secret-token"])) return res.sendStatus(403);
-  handleTelegramUpdate(req.body || {})
-    .then((r) => res.json(r))
-    .catch((e) => {
-      console.error("[telegram]", e?.message || e);
-      res.status(500).json({ error: "فشل البوت" });
-    });
+  // نؤكد الاستلام فوراً: تحليل yt-dlp قد يتجاوز مهلة تيليجرام فيعيد إرسال
+  // الرسالة نفسها، وكل إعادة كانت تبدأ تحميلاً مكرراً.
+  res.json({ ok: true });
+  handleTelegramUpdate(req.body || {}).catch((e) => console.error("[telegram]", e?.message || e));
 });
 
 // ──التقاط أخطاء المتصفح (تشخيص) — بلا مصادقة عمداً ──
@@ -402,7 +422,7 @@ app.get("/api/docs", (req, res) => res.json({
   auth: "الجمهور ضيوف بلا حساب: أرسل X-Guest-Id (uuid من sessionStorage) لملكية المهام. Authorization: Bearer <admin token> للوحة الإدارة فقط.",
   rateLimits: {
     "/api": `${Number(process.env.API_MAX_PER_MIN || 120)}/min`,
-    "/api/info|/api/download|/api/playlist": `${Number(process.env.HEAVY_MAX_PER_MIN || 15)}/min`,
+    "POST /api/info|download|playlist|schedule|convert|compress|gif": `${Number(process.env.HEAVY_MAX_PER_MIN || 15)}/min`,
     "/api/admin/login": `${Number(process.env.LOGIN_MAX_ATTEMPTS || 5)}/15min`,
     "/api/contact": `${Number(process.env.CONTACT_MAX_PER_HOUR || 5)}/hour`,
     "/api/rating": `${Number(process.env.RATING_MAX_PER_10MIN || 30)}/10min`,
@@ -421,12 +441,13 @@ app.get("/api/docs", (req, res) => res.json({
     { method: "DELETE", path: "/schedule/:id", desc: "Cancel a scheduled task" },
     { method: "POST", path: "/convert", body: { jobId: "string", target: "mp4|mkv|webm|avi|mp3" }, desc: "Convert format (FFmpeg)" },
     { method: "POST", path: "/compress", body: { jobId: "string", crf: "18-40" }, desc: "Compress video" },
-    { method: "POST", path: "/gif", body: { jobId: "string", start: "sec 0-21600", duration: "sec 1-30", width: "px 120-720", fps: "5-30", dither: "none|bayer|bayer2|fs|sierra2", loop: "0=∞|1-10", speed: "0.25-4" }, desc: "Video → animated GIF" },
+    { method: "POST", path: "/gif", body: { jobId: "string", start: "sec 0-21600", duration: "sec 1-30", width: "px 120-720", fps: "5-30", dither: "انظر gifOptions.dither", loop: "0=∞|1-10", speed: "0.25-4" }, desc: "Video → animated GIF" },
     { method: "POST", path: "/contact", body: { name: "string", email: "string", message: "string" }, desc: "نموذج التواصل (5 رسائل/ساعة لكل IP)" },
     { method: "GET", path: "/rating", desc: "إحصاء نجوم التقييم: { count, average, by: 1..5 }" },
     { method: "POST", path: "/rating", body: { stars: "1-5", clientId: "8-64 chars" }, desc: "تصويت الزائر — صوت واحد لكل معرّف متصفح (upsert)" },
     { method: "DELETE", path: "/rating", body: { clientId: "8-64 chars" }, desc: "سحب تقييم هذا المتصفح" },
     { method: "GET", path: "/bot/whatsapp", desc: "GET verification لـ Meta (hub.mode=subscribe)" },
+    { method: "POST", path: "/bot/whatsapp", desc: "رسائل WhatsApp (يتطلب توقيع X-Hub-Signature-256)" },
     { method: "POST", path: "/bot/telegram", desc: "Telegram webhook (يتطلب X-Telegram-Bot-Api-Secret-Token)" },
     { method: "GET", path: "/health", desc: "Health check" },
     ...uploadDocs.routes,
@@ -444,6 +465,7 @@ app.get("/api/health", async (req, res) => {
     time: new Date().toISOString(),
     db: db.mode(),
     ytdlp: await ytdlpStatus(),
+    desktopSave: desktopSaveAllowed(req.ip),
     queue: queueDepth(),
     ffmpeg: ffmpegDepth(),
   });
@@ -477,17 +499,20 @@ app.get("/api/bot/whatsapp", (req, res) => {
   res.status(200).send(v.challenge);
 });
 app.post("/api/bot/whatsapp", (req, res) => {
-  if (!whatsappPostAllowed(req.query) || !whatsappWebhookOk(req.query)) return res.sendStatus(403);
-  handleWhatsappUpdate(req.body || {})
-    .then((r) => res.json(r))
-    .catch((e) => {
-      console.error("[whatsapp]", e?.message || e);
-      res.status(500).json({ error: "فشل البوت" });
-    });
+  if (!whatsappPostOk(req)) return res.sendStatus(403);
+  res.json({ ok: true }); // نفس سبب Telegram: Meta تعيد الإرسال إن تأخر الرد
+  handleWhatsappUpdate(req.body || {}).catch((e) => console.error("[whatsapp]", e?.message || e));
 });
 
-// ملفات التحميل (تُستبدل بـ R2/S3 في الإنتاج)
-app.use("/files", express.static(path.join(__dirname, "../downloads"), {
+// ملفات التحميل — مخرجات المهام المكتملة في المستوى الأعلى فقط.
+// بلا هذا الشرط كان /files/uploads/<id>.meta.json يكشف معرّف الضيف صاحب
+// الملف لأي شخص لديه رابط المشاركة، وهو مفتاح مهامه وجدولاته.
+const PUBLIC_FILE = /^\/job_[A-Za-z0-9][A-Za-z0-9._-]*\.[a-z0-9]{2,5}$/;
+const PARTIAL_FILE = /\.(part|ytdl|aria2|temp)$/i;
+const fileNotFound = (_req, res) => res.status(404).json({ error: "الملف غير موجود أو انتهت صلاحيته" });
+app.use("/files", (req, res, next) =>
+  (PUBLIC_FILE.test(req.path) && !PARTIAL_FILE.test(req.path) ? next() : fileNotFound(req, res)));
+app.use("/files", express.static(DOWNLOAD_DIR, {
   index: false,
   dotfiles: "deny",
   // روابط التحميل مؤقتة ولا ينبغي تخزينها في ذاكرة التخزين الوسيطة/المتصفح.
@@ -496,7 +521,7 @@ app.use("/files", express.static(path.join(__dirname, "../downloads"), {
     res.setHeader("Cache-Control", "private, no-store, max-age=0");
     res.setHeader("Content-Disposition", `attachment; filename="${path.basename(filePath).replace(/[^\x20-\x7e]/g, "_").slice(0, 80) || "download"}"`);
   },
-}));
+}), fileNotFound);
 
 // ──الواجهة المبنية (dist) ──
 // في التطوير تعمل الواجهة على Vite (5173) وهذا السطر لا يُستخدم.
@@ -532,20 +557,51 @@ app.use((err, req, res, _next) => {
   // في الإنتاج: رسالة عامة. التفاصيل تبقى في السجل للمطوّر.
   const status = err?.status && err.status < 500 ? err.status : 500;
   if (status >= 500) console.error("[unhandled]", err?.stack || err?.message || err);
-  const leak = process.env.NODE_ENV !== "production" && err?.status < 500 && err?.expose;
-  const msg = leak ? String(err.message) : status >= 500 ? "خطأ داخلي في السيرفر" : "طلب غير صالح";
+  if (res.headersSent) return res.destroy();
+  const msg = status >= 500 ? "خطأ داخلي في السيرفر"
+    : status === 413 ? "حجم الطلب يتجاوز الحد المسموح"
+      : "طلب غير صالح";
   res.status(status).json({ error: msg });
 });
 
-await initDb();
-await restoreSchedules().catch((e) => console.error("[scheduler] فشل الاستعادة:", e.message));
-ensureUploadDir(); // مجلد الرفع (يخضع الآن لمدة UPLOAD_TTL_HOURS)
+try {
+  await initDb();
+  await restoreSchedules().catch((e) => console.error("[scheduler] فشل الاستعادة:", e.message));
+  ensureUploadDir(); // مجلد الرفع (يخضع لمدة UPLOAD_TTL_HOURS)
+} catch (e) {
+  // شبكة الأمان أعلاه تبتلع الرفض، فكانت العملية تنتهي بكود 0 «نجاح»
+  // ولا يعرف Docker/systemd أن الإقلاع فشل.
+  console.error("[boot]", e?.message || e);
+  process.exit(1);
+}
 startRetention(); // حذف الملفات والصفوف المنتهية حسب جدول الاستبقاء
 securityReport();
-//127.0.0.1 افتراضياً: مع nginx على نفس الجهاز لا داعي لفتح المنفذ للعالم.
-//    فتحه على 0.0.0.0 يتجاوز TLS وحدود الطلبات وإعدادات الـproxy كلها، فأي-hit
+// 127.0.0.1 افتراضياً: مع nginx على نفس الجهاز لا داعي لفتح المنفذ للعالم.
+//    فتحه على 0.0.0.0 يتجاوز TLS وحدود الطلبات وإعدادات الـproxy كلها، فأي اتصال
 //    مباشر يتخطّى nginx. ضع HOST=0.0.0.0 فقط داخل Docker/WSL الذي لا يشارك
 //    شبكة المضيف مع الـproxy.
 const HOST = process.env.HOST || "127.0.0.1";
-app.listen(PORT, HOST, () =>
+const server = app.listen(PORT, HOST, () =>
   console.log(`Vutlo API on http://${HOST}:${PORT} (db: ${db.mode()})`));
+server.on("error", (e) => {
+  console.error(e.code === "EADDRINUSE"
+    ? `[boot] المنفذ ${PORT} مستخدم — أوقف العملية الأخرى أو غيّر PORT`
+    : `[boot] ${e.message}`);
+  process.exit(1);
+});
+
+/** إغلاق منظّم: كل نشر جديد كان يترك yt-dlp/ffmpeg يتيمين ويقطع الردود الجارية. */
+let closing = false;
+async function shutdown(signal) {
+  if (closing) return;
+  closing = true;
+  console.log(`[shutdown] ${signal}`);
+  setTimeout(() => process.exit(0), 8000).unref();
+  stopSchedules();
+  stopAllJobs();
+  server.closeIdleConnections?.();
+  await new Promise((resolve) => server.close(resolve));
+  await closeDb();
+  process.exit(0);
+}
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => shutdown(signal));

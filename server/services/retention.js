@@ -40,7 +40,7 @@ export const UPLOAD_TTL_MS = (() => {
 let sweeper = null;
 let privacySweeper = null;
 
-/** تنظيف Files المرفوعة (مستقل عن منظّف job_* حتى لا يتأثر الاختبار القديم). */
+/** تنظيف الملفات المرفوعة (مستقل عن منظّف job_*). */
 export function sweepExpiredUploads(now = Date.now()) {
   try { return pruneExpiredUploads(now, UPLOAD_TTL_MS); } catch { return { removed: 0, bytes: 0 }; }
 }
@@ -112,13 +112,14 @@ export function startRetention() {
       if (removed) {
         console.log(`[retention] حُذف ${removed} ملفاً منتهياً (${(bytes / 1048576).toFixed(1)}MB)`);
       }
+      // مع كل دورة لا مرة يومياً: رفع منتهٍ كان يبقى متاحاً حتى 24 ساعة إضافية
+      const u = sweepExpiredUploads();
+      if (u.removed) console.info(`[retention] حُذف ${u.removed} رفع منتهٍ`);
     }, SWEEP_EVERY_MS);
     sweeper.unref?.(); // لا يمنع إغلاق العملية
   }
   if (!privacySweeper) {
     privacySweeper = setInterval(() => {
-      const u = sweepExpiredUploads();
-      if (u.removed) console.info(`[retention] حُذف ${u.removed} رفع منتهٍ`);
       sweepExpiredRows().catch(() => {});
     }, PRIVACY_EVERY_MS);
     privacySweeper.unref?.();

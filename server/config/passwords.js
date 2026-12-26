@@ -29,7 +29,7 @@ export function safeEqual(a = "", b = "") {
   const ab = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
   if (ab.length !== bb.length) {
-    // نُقارنDummy بطول ثابت حتى لا يكشف الاختلاف من التوقيت
+    // مقارنة وهمية حتى لا يكشف التوقيت اختلاف الطول
     crypto.timingSafeEqual(ab, ab);
     return false;
   }
@@ -78,7 +78,7 @@ export const hashPasswordLegacy = legacyHash;
 
 /**
  * سياسة كلمة السر. نطلب 8 أحرف كحد أدنى بدون شروط تعقيد مرهقة،
- * لكن نرفضLeaks شائعة و passwords قصيرة جداً.
+ * لكن نرفض الكلمات المسرّبة الشائعة والقصيرة جداً.
  */
 export function validatePassword(pw = "") {
   if (typeof pw !== "string") return { ok: false, error: "كلمة السر غير صالحة" };
@@ -104,7 +104,7 @@ export function validatePassword(pw = "") {
   return { ok: true };
 }
 
-/** تحقق بريد مُشدد (يكافئ testnet المحلي بلا كلفة) */
+/** تحقق شكلي من البريد (بلا إرسال رسالة تأكيد) */
 export function validateEmail(email = "") {
   const e = String(email).trim().toLowerCase();
   if (e.length > 254) return { ok: false, error: "البريد طويل جداً" };

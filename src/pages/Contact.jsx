@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import Header from "../components/common/Header.jsx";
 import Footer from "../components/common/Footer.jsx";
@@ -19,7 +19,7 @@ export default function Contact() {
       await postContact(f);
       setState("done"); setMsg(ar ? "وصلت رسالتك." : "Message received.");
       setF({ name: "", email: "", message: "" });
-    } catch (err) { setState("error"); setMsg("" + err.message); }
+    } catch (err) { setState("error"); setMsg(err.message); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -33,9 +33,9 @@ export default function Contact() {
           <label htmlFor="contact-name" className="block text-sm font-bold text-white/70">{ar ? "الاسم" : "Name"}</label>
           <input id="contact-name" value={f.name} onChange={set("name")} placeholder={ar ? "الاسم" : "Name"} className="input-smart" />
           <label htmlFor="contact-email" className="block text-sm font-bold text-white/70">{ar ? "البريد الإلكتروني" : "Email"}</label>
-          <input id="contact-email" type="email" value={f.email} onChange={set("email")} placeholder={ar ? "البريد الإلكتروني" : "Email"} dir="ltr" className="input-smart text-left" />
+          <input id="contact-email" type="email" value={f.email} onChange={set("email")} required placeholder={ar ? "البريد الإلكتروني" : "Email"} dir="ltr" className="input-smart text-left" />
           <label htmlFor="contact-message" className="block text-sm font-bold text-white/70">{ar ? "رسالتك" : "Message"}</label>
-          <textarea id="contact-message" value={f.message} onChange={set("message")} placeholder={ar ? "رسالتك…" : "Your message…"} rows={5} className="input-smart" />
+          <textarea id="contact-message" value={f.message} onChange={set("message")} required minLength={5} maxLength={4000} placeholder={ar ? "رسالتك…" : "Your message…"} rows={5} className="input-smart" />
           {msg && <p role="status" className={`text-sm ${state === "done" ? "text-mint" : "text-red-300"}`}>{msg}</p>}
           <button disabled={state === "sending"} className="btn-primary w-full">{state === "sending" ? "…" : ar ? "إرسال" : "Send"}</button>
         </form>

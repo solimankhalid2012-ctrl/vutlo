@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useLang } from "../../context/LangContext.jsx";
 import { Reveal, EASE } from "./Reveal.jsx";
 import RatingStars from "../ui/RatingStars.jsx";
+import Icon from "../ui/Icon.jsx";
 import useRating from "../../hooks/useRating.js";
 import "../../styles/rating-widget.css";
 
@@ -52,7 +53,7 @@ export default function RatingWidget() {
                 const pct = s.count ? Math.round((value / s.count) * 100) : 0;
                 return (
                   <div className="rating-card__bar" key={n}>
-                    <span className="rating-card__barStar"></span>
+                    <span className="rating-card__barStar"><Icon name="star" size={11} strokeWidth={0} /></span>
                     <span className="rating-card__barNum">{n}</span>
                     <span className="rating-card__track">
                       <motion.span

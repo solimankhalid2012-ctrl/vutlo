@@ -2,6 +2,9 @@
 .env
 .env.*
 deploy/.env.production.example
+# لا نعتمد على .gitignore لاستبعادها: مفاتيح SSH المحلية لا تُرفع مع أي نشر
+# من هذا الجهاز عبر Vercel CLI.
+.ssh
 
 # بيانات محلية/إعدادات CLI لا تُرفع
 .vercel
@@ -14,4 +17,7 @@ prisma/*.db
 # توثيق واختبارات لا يحتاجها بناء الواجهة
 AUDIT_REPORT
 PHASE_2_REPORT
+phase2-backups
+logs
+bin
 tests

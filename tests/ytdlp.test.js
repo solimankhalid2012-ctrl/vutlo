@@ -132,10 +132,12 @@ describe("buildYtdlpArgs", () => {
   });
 
   it("يستخدم aria2c عند توفّره لتجزئة الملف إلى اتصالات متوازية", () => {
-    const available = !!aria2cCommand();
+    // المسار الفعلي لا الاسم المجرّد: النسخة المرفقة في bin/ ليست في PATH،
+    // فكان yt-dlp يتجاهلها بصمت ويحمّل باتصال واحد.
+    const aria2c = aria2cCommand();
     const args = buildYtdlpArgs("j", { format: "mp4" });
-    expect(after(args, "--downloader") === "aria2c").toBe(available);
-    if (available) {
+    expect(after(args, "--downloader") || "").toBe(aria2c);
+    if (aria2c) {
       expect(after(args, "--downloader-args")).toBe("aria2c:-x 16 -s 16 --min-split-size=1M");
       expect(args).toContain("--concurrent-fragments");
     }

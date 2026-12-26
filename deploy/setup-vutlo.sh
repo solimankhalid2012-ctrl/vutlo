@@ -23,6 +23,9 @@ APP_USER="vutlo"
 SERVICE="vutlo"
 
 log(){ printf '\n[i] %s\n' "$*"; }
+# قراءة قيمة من .env نصاً. لا نستعمل `. .env`: هاش scrypt$16384$8$1$… يُفسَّر
+# متغيّرات shell فيتوقف السكربت (unbound variable) أو يفسد الهاش بصمت.
+env_value(){ sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
 
 # إصلاح أسطر CRLF إن نُقل الملف من ويندوز ثم إعادة التشغيل نسخة نظيفة
 if LC_ALL=C grep -q $'\r' "$0" 2>/dev/null; then
@@ -67,8 +70,12 @@ fi
 mkdir -p "$APP_DIR"
 if [ -n "$SRC" ]; then
   if [[ "$SRC" =~ ^https?:// ]]; then
-    rm -rf "$APP_DIR"
-    git clone --depth 1 "$SRC" "$APP_DIR"
+    # نسخ فوق الموجود لا حذفه: إعادة التشغيل للتحديث كانت تمسح .env (الأسرار)
+    # وقاعدة SQLite وملفات التحميل بـrm -rf.
+    TMP_SRC=$(mktemp -d)
+    git clone --depth 1 "$SRC" "$TMP_SRC"
+    cp -a "$TMP_SRC/." "$APP_DIR/"
+    rm -rf "$TMP_SRC"
   elif [ -f "$SRC/package.json" ]; then
     cp -a "$SRC/." "$APP_DIR/"
   else
@@ -132,71 +139,36 @@ NODE
 else
   log "استخدام .env الموجود"
 fi
+ADMIN_MAIL=$(env_value ADMIN_EMAIL)
+BASE=$(env_value VITE_SITE_URL)
 
-# ── 7) تثبيت الحزم وبناء الواجهة (نحمّل VITE_SITE_URL في زمن البناء) ──
+# ── 7) تثبيت الحزم وبناء الواجهة ────────────────────────────
+# Vite وPrisma يقرآن .env بنفسيهما. وNODE_ENV=production لا يُصدَّر هنا، وإلا
+# تجاهل npm حزم devDependencies ومنها vite فيفشل البناء.
 log "تثبيت الاعتماديات وبناء الواجهة (قد يستغرق دقائق)..."
-set -a; . "$ENV_FILE"; set +a
 cd "$APP_DIR"
-if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+npm ci --include=dev
 npm run build
 
-# قاعدة بيانات دائمة (SQLite عبر prisma/schema.prisma) — المستخدمون/السجل/التقييمات تبقى
-if [ -f "$APP_DIR/prisma/schema.prisma" ]; then
-  log "تجهيز قاعدة البيانات الثابتة SQLite..."
-  ( cd "$APP_DIR" && npx prisma generate ) || echo "[!] prisma generate فشل"
-  ( cd "$APP_DIR" && npx prisma db push --skip-generate ) || echo "[!] db push فشل — ستعمل قاعدة الذاكرة مؤقتاً"
-fi
+# قاعدة بيانات دائمة (SQLite) — التقييمات والجدولات تبقى. الفشل هنا يوقف
+# السكربت: الخادم يرفض الإقلاع في الإنتاج بلا قاعدة على أي حال.
+log "تجهيز قاعدة البيانات الثابتة SQLite..."
+npm run db:setup
+
+# npm وprisma عملا كـroot: بلا هذا تبقى قاعدة البيانات للقراءة فقط عند الخدمة.
+chown -R "$APP_USER":"$APP_USER" "$APP_DIR"
+chmod 600 "$ENV_FILE"
 
 # ── 8) وحدة systemd — خدمة 24/7 ─────────────────────────────
 log "تثبيت وتشغيل الخدمة $SERVICE"
-cat > /etc/systemd/system/vutlo.service <<EOF
-[Unit]
-Description=Vutlo (videovault-pro) web service
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=$APP_USER
-Group=$APP_USER
-WorkingDirectory=$APP_DIR
-EnvironmentFile=$ENV_FILE
-ExecStart=/usr/bin/node server/server.js
-Restart=always
-RestartSec=3
-Nice=5
-UMask=0007
-MemoryMax=1024M
-ReadWritePaths=$APP_DIR/downloads $APP_DIR/data $APP_DIR/prisma
-
-[Install]
-WantedBy=multi-user.target
-EOF
+install -m 644 "$APP_DIR/deploy/vutlo.service" /etc/systemd/system/vutlo.service
 systemctl daemon-reload
 systemctl enable "$SERVICE"
 systemctl restart "$SERVICE" || true
 
 # ── 9) Nginx ناقل عكسي ──────────────────────────────────────
 log "ضبط Nginx على المنفذ 80${DOMAIN:+ و 443}"
-cat > /etc/nginx/sites-available/vutlo <<EOF
-server {
-    listen 80;
-    listen [::]:80;
-    server_name ${DOMAIN:-$PUB_IP};
-
-    client_max_body_size 500m;
-
-    location / {
-        proxy_pass http://127.0.0.1:4001;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 3600s;
-    }
-}
-EOF
+sed "s/DOMAIN_HOST/${DOMAIN:-$PUB_IP}/" "$APP_DIR/deploy/vutlo-nginx.conf" > /etc/nginx/sites-available/vutlo
 ln -sf /etc/nginx/sites-available/vutlo /etc/nginx/sites-enabled/vutlo
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
@@ -221,18 +193,22 @@ fi
 
 # ── النتيجة ─────────────────────────────────────────────────
 sleep 1
-CODE=$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:4001/ 2>/dev/null || echo "غير مستجيب")
-log "فحص محلي: HTTP $CODE عند http://127.0.0.1:4001/"
+CODE="غير مستجيب"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if curl -fsS -o /dev/null http://127.0.0.1:4001/api/health 2>/dev/null; then CODE="يعمل"; break; fi
+  sleep 1
+done
+log "فحص محلي: الخدمة على 127.0.0.1:4001 — $CODE"
 systemctl is-active "$SERVICE" >/dev/null && log "الخدمة $SERVICE نشطة (ستعود تلقائياً بعد كل إعادة إقلاع)." || echo "[!] الخدمة غير نشطة — راجع: journalctl -u $SERVICE"
 echo
 echo "─────────────────────────────────────────────────────────"
 echo "  موقعك متاح الآن:  ${BASE:-http://$PUB_IP}"
 echo "  لوحة الأدمن:     /admin   (البريد: $ADMIN_MAIL)"
 echo "  الأسرار في:      $ENV_FILE (JWT_SECRET + ADMIN_JWT_SECRET + ADMIN_PASS_HASH)"
-echo "  ملفات التحميل:   $APP_DIR/downloads  (باقية على القرص)"
+echo "  ملفات التحميل:   $APP_DIR/downloads"
 echo "─────────────────────────────────────────────────────────"
 echo "  ملاحظات:"
-echo "  • قاعدة البيانات SQLite دائمة على القرص (مستخدمون/سجل/تقييمات/جداول)."
-echo "  • ملفات التحميل والرفع تبقى على القرص الثابت (الفرق عن أي خطة مجانية)."
+echo "  • قاعدة البيانات SQLite دائمة على القرص (التقييمات والجدولات)."
+echo "  • ملفات التحميل تُحذف بعد 6 ساعات والرفع بعد 7 أيام (FILE_TTL_HOURS / UPLOAD_TTL_HOURS)."
 echo "  • التحديث لاحقاً:  cd /opt/vutlo && git pull && sudo bash /opt/vutlo/deploy/setup-vutlo.sh"
 echo "  • نسيان كلمة المرور: عدّل ADMIN_PASS_HASH في .env بإعادة تشغيل السكربت."

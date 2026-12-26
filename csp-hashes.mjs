@@ -6,6 +6,7 @@ const files = ["index.html", "dist/index.html"];
 const found = new Map();
 
 for (const f of files) {
+  if (!fs.existsSync(f)) continue; // dist اختياري (قبل أول بناء)
   const html = fs.readFileSync(f, "utf8");
   const re = /<script([^>]*)>([\s\S]*?)<\/script>/g;
   let m;

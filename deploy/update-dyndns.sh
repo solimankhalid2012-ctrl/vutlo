@@ -39,7 +39,7 @@ EOF
   exec bash "$0"
 fi
 
-[ -f "$CONF" ] || { echo "[!] لا يوجد $CONF — شغّل: sudo bash setup update-dyndns.sh --install أولاً." >&2; exit 1; }
+[ -f "$CONF" ] || { echo "[!] لا يوجد $CONF — شغّل أولاً: sudo bash update-dyndns.sh --install" >&2; exit 1; }
 . "$CONF"
 sub="${SUBDOM:-}"; tok="${TOKEN:-}"
 [ -n "$sub" ] && [ -n "$tok" ] || { echo "[!] SUBDOM/TOKEN ناقصان في $CONF." >&2; exit 1; }
