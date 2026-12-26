@@ -86,6 +86,13 @@ describe("الجهاز متصل", () => {
     await vi.waitFor(() => expect(homeOnline()).toBe(true));
   });
 
+  it("يعلن حالته الحقيقية: متصل، مرفوض، أو لا يصل", async () => {
+    expect(await agent.check()).toBe("connected");
+    const other = (over) => createAgent({ gateway: site, local: home, privateKey: keys.privatePem, ...over }).check();
+    expect(await other({ privateKey: createHelperKeys().privatePem })).toBe("rejected");
+    expect(await other({ gateway: "http://127.0.0.1:9" })).toBe("unreachable");
+  });
+
   it("يوتيوب يذهب إليه، وغيره يبقى في الموقع", async () => {
     expect(await (await post("/api/info", { url: YT }, { "X-Guest-Id": "me" })).json()).toEqual({ title: "من المنزل", url: YT });
     expect(seen).toEqual([["POST", "/api/info", "me"]]);

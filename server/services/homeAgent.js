@@ -88,7 +88,18 @@ export function createAgent({ gateway, local, privateKey, fetch: http = globalTh
     }
   }
 
+  /** هل يقبلنا الموقع الآن؟ رد موقّع على طلب غير موجود: 410 = التوقيع مقبول. */
+  async function check() {
+    try {
+      const { status } = await call("POST", "/api/helper/reply/hello", { body: "", timeoutMs: 90_000 });
+      return status === 410 ? "connected" : status === 403 ? "rejected" : "unreachable";
+    } catch {
+      return "unreachable";
+    }
+  }
+
   return {
+    check,
     start: (pollers = 4) => { for (let i = 0; i < pollers; i += 1) poll(); },
     stop: () => { stopped = true; abort.abort(); },
   };
