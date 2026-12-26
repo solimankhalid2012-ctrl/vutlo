@@ -41,6 +41,27 @@ export function findJobMedia(jobId, format = "") {
   }
 }
 
+const MIN_MEDIA_BYTES = 2048;
+
+/**
+ * ملف وهمي؟ بعض المواقع (تيك توك مع عناوين الاستضافة) تردّ بنجاح على رابط
+ * الفيديو لكن بحشو من 20 حرفاً مكرراً، فكان المستخدم يستلم «اكتمل» وملفاً لا يعمل.
+ */
+export function isJunkMedia(file) {
+  let fd;
+  try {
+    if (fs.statSync(file).size < MIN_MEDIA_BYTES) return true;
+    fd = fs.openSync(file, "r");
+    const head = Buffer.alloc(64);
+    const n = fs.readSync(fd, head, 0, head.length, 0);
+    return head.subarray(0, n).every((byte) => byte === head[0]); // لا ترويسة حاوية كهذه
+  } catch {
+    return false; // تعذّرت القراءة: لا نحكم على ملف قد يكون سليماً
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 /** يحذف كل ملفات التنزيل لمهمة أُلغيت أو فشلت (لا يمسّ نواتج الأدوات _converted…). */
 export function removeJobFiles(jobId) {
   try {
