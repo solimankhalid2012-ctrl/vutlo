@@ -62,6 +62,15 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
   const { adv } = useAdvOptions();
   const { status, info, job, progress, stage, error, fetchInfo, download, cancel, reset } = useDownload();
 
+  // خادم نائم يحتاج حتى دقيقة: نشرح الانتظار بدل زر صامت يبدو معلّقاً
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (status !== "fetching") return;
+    const id = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(id);
+  }, [status]);
+
   const active = toolById(tool);
   const isPlaylist = active.kind === "playlist";
   const isSchedule = active.kind === "schedule";
@@ -256,6 +265,10 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
           )}
         </motion.div>
       </div>
+
+      {slow && !isBulk && (
+        <p role="status" className="mt-3 px-3 text-sm text-white/55">{t("hero.slowHint")}</p>
+      )}
 
       {/* ── Error Toast ── */}
       <AnimatePresence>

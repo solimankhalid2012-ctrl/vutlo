@@ -51,15 +51,20 @@ function authorized(req) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function deny(sink, code = 403, text = "Forbidden") {
+function deny(sink, code = 403, text = "Forbidden", headers = {}) {
   if (!sink || sink.destroyed) return;
   if (typeof sink.writeHead === "function") {
-    sink.writeHead(code, { "Content-Type": "text/plain; charset=utf-8" });
+    sink.writeHead(code, { "Content-Type": "text/plain; charset=utf-8", ...headers });
     sink.end(text);
   } else {
-    sink.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    const extra = Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join("");
+    sink.end(`HTTP/1.1 ${code} ${text}\r\n${extra}Connection: close\r\nContent-Length: 0\r\n\r\n`);
   }
 }
+
+/** طلب بلا رمز: 407 لا 403. FFmpeg (القص والبث المباشر) لا يرسل كلمة مرور
+ *  الوكيل إلا بعد هذا التحدي، فكان كل قصّ لرابط https يفشل. */
+const challenge = (sink) => deny(sink, 407, "Proxy Authentication Required", { "Proxy-Authenticate": 'Basic realm="vutlo"' });
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
@@ -224,11 +229,14 @@ async function handleRequest(req, res, { validate }) {
 /** إنشاء وكيل محلي. الدالة validate تُحقن في الاختبارات فقط. */
 export function createSsrfProxy({ validate = assertSafeTarget } = {}) {
   const server = http.createServer((req, res) => {
-    if (!authorized(req)) return deny(res);
+    if (!authorized(req)) return challenge(res);
     handleRequest(req, res, { validate });
   });
   server.on("connect", (req, clientSocket, head) => {
-    if (!authorized(req)) return deny(clientSocket);
+    if (!authorized(req)) {
+      clientSocket.on("error", () => {});
+      return challenge(clientSocket);
+    }
     handleConnect(req, clientSocket, head, { validate });
   });
   return server;

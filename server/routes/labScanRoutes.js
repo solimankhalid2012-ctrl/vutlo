@@ -11,18 +11,10 @@
 // (مثل gif-local) وسقفه أعلى قليلاً: 256KB رأس تصل Base64 ⇒ ~350KB.
 // ─────────────────────────────────────────────
 import express from "express";
-import rateLimit from "express-rate-limit";
-import { ipKey } from "../config/rateKeys.js";
+import { fairLimiter, LIMITS } from "../config/limits.js";
 import { runScan, engineStatus, MAX_HEAD } from "../services/fileScanEngine/engine.js";
 
-const scanLimiter = rateLimit({
-  windowMs: 60 * 60_000,
-  max: Number(process.env.LAB_SCAN_MAX_PER_HOUR || 120),
-  keyGenerator: ipKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "فحوصات كثيرة — جرّب بعد قليل" },
-});
+const scanLimiter = fairLimiter({ windowMs: 60 * 60_000, max: LIMITS.scanPerHour, message: "فحوصات كثيرة — جرّب بعد قليل" });
 
 export const labScanRoutes = express.Router();
 

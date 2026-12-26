@@ -18,6 +18,13 @@
 // نأخذ فقط trustedHops عنصراً من اليمين ونهمل ما قبلها.
 // ─────────────────────────────────────────────
 
+import net from "node:net";
+
+const validIp = (value) => {
+  const ip = String(value || "").split(",")[0].trim();
+  return net.isIP(ip) ? ip : "";
+};
+
 /** كم قفزة proxy موثوقة أمام السيرفر. الافتراضي 0 = لا نثق بأي ترويسة. */
 export function resolveTrustedHops(raw) {
   const v = String(raw ?? "").trim().toLowerCase();
@@ -29,8 +36,15 @@ export function resolveTrustedHops(raw) {
 }
 
 /** عنوان العميل كما يجب أن تراه حدود الطلبات والسجل. */
-export function clientIpFromRequest(req, hops) {
+export function clientIpFromRequest(req, hops, env = process.env) {
   const socketIp = req?.socket?.remoteAddress || "";
+  // Render يضع كل خدمة خلف Cloudflare ويضيف قفزات داخلية بعدها، فآخر عنصر في
+  // X-Forwarded-For هناك هو وسيط Render نفسه لا الزائر. CF-Connecting-IP يكتبه
+  // Cloudflare ويستبدل أي قيمة يرسلها العميل ⇒ موثوق على هذه المنصة وحدها.
+  if (env.RENDER) {
+    const connecting = validIp(req?.headers?.["cf-connecting-ip"]);
+    if (connecting) return connecting;
+  }
   if (!hops) return socketIp; // لا proxy ⇒ العنوان الفعلي وحده
   const header = req?.headers?.["x-forwarded-for"];
   const list = String(header || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -38,4 +52,14 @@ export function clientIpFromRequest(req, hops) {
   // نأخذ العنصر hops من اليمين؛ إن لم يوجد (قفزات أقل من المتوقع) نأخذ الأيمن
   const idx = list.length - hops;
   return (idx >= 0 ? list[idx] : list[list.length - 1]) || socketIp;
+}
+
+/**
+ * عنوان الزائر كما يعلنه الوسيط (Vercel يكتبه في x-vercel-forwarded-for).
+ * قابل للتزوير لمن يتصل بالخادم مباشرة ⇒ للإنصاف بين الزوار فقط، ودائماً تحت
+ * سقف على req.ip (config/limits.js). لا يُستخدم لدخول الأدمن.
+ */
+export function announcedIp(req) {
+  const h = req?.headers || {};
+  return validIp(h["x-vercel-forwarded-for"]) || validIp(h["x-forwarded-for"]) || req?.ip || "";
 }

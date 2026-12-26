@@ -26,7 +26,8 @@
     "badge2": "Sans inscription",
     "badge3": "Sans publicité",
     "pasteTooltip": "Coller depuis le presse-papiers",
-    "voiceTooltip": "Recherche vocale"
+    "voiceTooltip": "Recherche vocale",
+    "slowHint": "Analyse en cours — cela peut prendre jusqu'à une minute si le serveur était en veille."
   },
   "preview": {
     "readyTitle": "Vidéo prête à télécharger",

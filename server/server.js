@@ -14,7 +14,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import {
   getVideoInfo, getPlaylist, queueDownload, getJob, getJobRecord, cancelJob,
-  ytdlpStatus, queueDepth, buildYtdlpArgs, stopAllJobs,
+  ytdlpHealth, queueDepth, buildYtdlpArgs, stopAllJobs,
 } from "./services/ytdlpService.js";
 import { convertTo, compressVideo, videoToGif, clampGifArgs, ffmpegDepth } from "./services/ffmpegService.js";
 import { scheduleDownload, cancelSchedule, listSchedules, listSchedulesFor, restoreSchedules, stopSchedules } from "./services/schedulerService.js";
@@ -30,6 +30,7 @@ import { validateEmail } from "./config/passwords.js";
 import { telegramWebhookOk, whatsappPostOk } from "./config/webhooks.js";
 import { localizeErrors } from "./middleware/localize.js";
 import { ipKey, loginKey } from "./config/rateKeys.js";
+import { fairLimiter, LIMITS } from "./config/limits.js";
 import { startRetention } from "./services/retention.js";
 import { DOWNLOAD_DIR } from "./services/paths.js";
 import { saveToDesktop, jobIdFromFileName, desktopSaveAllowed } from "./services/desktopSave.js";
@@ -125,13 +126,9 @@ app.use(cors({
 app.use("/api", localizeErrors);
 
 // حد عام خفيف لكل الـAPI — قبل كل المسارات، وإلا بقي تقرير الرفع بلا حدّ
-const apiLimiter = rateLimit({
-  windowMs: 60_000,
-  max: Number(process.env.API_MAX_PER_MIN || 120),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "طلبات كثيرة — تمهّل قليلاً" },
-});
+// فحص الصحة مستثنى: رفضه بـ429 يجعل المنصة تعيد تشغيل خادم سليم.
+const apiLimiter = fairLimiter({ windowMs: 60_000, max: LIMITS.apiPerMin, message: "طلبات كثيرة — تمهّل قليلاً" })
+  .map((limit) => (req, res, next) => (req.path === "/health" ? next() : limit(req, res, next)));
 app.use("/api", apiLimiter);
 
 // الرفع + الرابط المؤقت: تُركَّب **قبل** express.json عمداً.
@@ -182,36 +179,19 @@ const loginIpLimiter = rateLimit({
 app.use("/api/admin/login", loginIpLimiter, loginLimiter);
 
 // حد أضيق على المسارات التي تشغّل yt-dlp أو FFmpeg (كل واحد عملية + شبكة/معالج)
-const heavyLimiter = rateLimit({
-  windowMs: 60_000,
-  max: Number(process.env.HEAVY_MAX_PER_MIN || 15),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "طلبات تحميل كثيرة — انتظر دقيقة" },
-});
+const heavyLimiter = fairLimiter({ windowMs: 60_000, max: LIMITS.heavyPerMin, message: "طلبات تحميل كثيرة — انتظر دقيقة" })
+  .map((limit) => (req, res, next) => (req.method === "POST" ? limit(req, res, next) : next()));
 // POST فقط: المسار نفسه يطابق DELETE /api/schedule/:id، والإلغاء لا يشغّل شيئاً
 app.use(
   ["/api/info", "/api/download", "/api/playlist", "/api/schedule", "/api/convert", "/api/compress", "/api/gif"],
-  (req, res, next) => (req.method === "POST" ? heavyLimiter(req, res, next) : next()),
+  heavyLimiter,
 );
 
 //نموذج التواصل: حد منفصل (spam)
-const contactLimiter = rateLimit({
-  windowMs: 60 * 60_000,
-  max: Number(process.env.CONTACT_MAX_PER_HOUR || 5),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "رسائل كثيرة — جرّب لاحقاً" },
-});
+const contactLimiter = fairLimiter({ windowMs: 60 * 60_000, max: LIMITS.contactPerHour, message: "رسائل كثيرة — جرّب لاحقاً" });
 
 //تشخيص: حد منفصل حتى لا يستنزف الحد العام للـAPI
-const clientErrorLimiter = rateLimit({
-  windowMs: 10 * 60_000,
-  max: Number(process.env.CLIENT_ERROR_MAX || 30),
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "تم استلام بلاغات كثيرة — جرّب لاحقاً" },
-});
+const clientErrorLimiter = fairLimiter({ windowMs: 10 * 60_000, max: LIMITS.clientErrorPer10Min, message: "تم استلام بلاغات كثيرة — جرّب لاحقاً" });
 
 // ── POST /api/info — معاينة الفيديو ──
 app.post("/api/info", async (req, res) => {
@@ -421,11 +401,12 @@ app.get("/api/docs", (req, res) => res.json({
   base: "/api",
   auth: "الجمهور ضيوف بلا حساب: أرسل X-Guest-Id (uuid من sessionStorage) لملكية المهام. Authorization: Bearer <admin token> للوحة الإدارة فقط.",
   rateLimits: {
-    "/api": `${Number(process.env.API_MAX_PER_MIN || 120)}/min`,
-    "POST /api/info|download|playlist|schedule|convert|compress|gif": `${Number(process.env.HEAVY_MAX_PER_MIN || 15)}/min`,
+    scope: "لكل زائر (X-Guest-Id أو عنوانه)، مع سقف أعلى لكل عنوان IP",
+    "/api": `${LIMITS.apiPerMin}/min`,
+    "POST /api/info|download|playlist|schedule|convert|compress|gif": `${LIMITS.heavyPerMin}/min`,
     "/api/admin/login": `${Number(process.env.LOGIN_MAX_ATTEMPTS || 5)}/15min`,
-    "/api/contact": `${Number(process.env.CONTACT_MAX_PER_HOUR || 5)}/hour`,
-    "/api/rating": `${Number(process.env.RATING_MAX_PER_10MIN || 30)}/10min`,
+    "/api/contact": `${LIMITS.contactPerHour}/hour`,
+    "/api/rating": `${LIMITS.ratingPer10Min}/10min`,
     "/api/bot/*": "لا حد مستقل — حد /api/* العام + BOT_MAX_PER_MIN لكل محادثة",
   },
   access: "لا تسجيل ولا خطط — جودة المصدر متاحة للجميع؛ ملكية المهام مرتبطة بتبويب الضيف فقط",
@@ -442,7 +423,7 @@ app.get("/api/docs", (req, res) => res.json({
     { method: "POST", path: "/convert", body: { jobId: "string", target: "mp4|mkv|webm|avi|mp3" }, desc: "Convert format (FFmpeg)" },
     { method: "POST", path: "/compress", body: { jobId: "string", crf: "18-40" }, desc: "Compress video" },
     { method: "POST", path: "/gif", body: { jobId: "string", start: "sec 0-21600", duration: "sec 1-30", width: "px 120-720", fps: "5-30", dither: "انظر gifOptions.dither", loop: "0=∞|1-10", speed: "0.25-4" }, desc: "Video → animated GIF" },
-    { method: "POST", path: "/contact", body: { name: "string", email: "string", message: "string" }, desc: "نموذج التواصل (5 رسائل/ساعة لكل IP)" },
+    { method: "POST", path: "/contact", body: { name: "string", email: "string", message: "string" }, desc: "نموذج التواصل (5 رسائل/ساعة لكل زائر)" },
     { method: "GET", path: "/rating", desc: "إحصاء نجوم التقييم: { count, average, by: 1..5 }" },
     { method: "POST", path: "/rating", body: { stars: "1-5", clientId: "8-64 chars" }, desc: "تصويت الزائر — صوت واحد لكل معرّف متصفح (upsert)" },
     { method: "DELETE", path: "/rating", body: { clientId: "8-64 chars" }, desc: "سحب تقييم هذا المتصفح" },
@@ -459,12 +440,13 @@ app.get("/api/docs", (req, res) => res.json({
 // أُزيل /api/history بالكامل: السجل الآن محلي في المتصفح (vv-history)،
 // فلا نحتفظ بعناوين روابط المستخدمين في قاعدة مركزية إطلاقاً.
 
-app.get("/api/health", async (req, res) => {
+// ردّ فوري دائماً: المنصة تعيد تشغيل الخادم إن تأخر، فتُقطع كل التحميلات.
+app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
     time: new Date().toISOString(),
     db: db.mode(),
-    ytdlp: await ytdlpStatus(),
+    ytdlp: ytdlpHealth(),
     desktopSave: desktopSaveAllowed(req.ip),
     queue: queueDepth(),
     ffmpeg: ffmpegDepth(),

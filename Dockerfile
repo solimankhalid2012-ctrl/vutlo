@@ -14,7 +14,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 # Prisma CLI هو devDependency: يُولَّد العميل هنا ويُنسخ إلى صورة التشغيل،
-# وإلا فشل @prisma/client في الإنتاج وسقط السيرفر إلى وضع الذاكرة.
+# وإلا فشل @prisma/client في الإنتاج وعمل السيرفر في وضع الذاكرة رغم وجود قاعدة.
 RUN DATABASE_URL='postgresql://build:build@localhost:5432/build' npx prisma generate --schema prisma/schema.postgres.prisma
 RUN npm run build
 
@@ -56,5 +56,6 @@ EXPOSE 4001
 HEALTHCHECK --interval=60s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4001)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# db push متكرر وآمن: يضمن وجود الجداول على PostgreSQL دون تخزين سر في الصورة
-CMD ["sh", "-c", "npx prisma db push --skip-generate --schema prisma/schema.postgres.prisma && exec node server/server.js"]
+# القاعدة اختيارية: إن ضُبط DATABASE_URL نجهّز الجداول أولاً، وأي فشل أو تأخر
+# فيها لا يمنع إقلاع الخادم — التنزيل لا يحتاجها (server/services/db.js).
+CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then timeout 40 npx prisma db push --skip-generate --schema prisma/schema.postgres.prisma || echo '[db] prisma db push failed - starting without database'; fi; exec node server/server.js"]

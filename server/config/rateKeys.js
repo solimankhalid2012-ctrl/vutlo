@@ -7,6 +7,9 @@
 //   2) مفتاح الـIP وحده بسقف أعلى: يمنع تخمين عناوين بريد مختلفة من IP واحد.
 // ─────────────────────────────────────────────
 
+import { announcedIp } from "./trustProxy.js";
+import { guestId } from "../middleware/guest.js";
+
 /** يوسّع عنوان IPv6 إلى 8 مجموعات 16-بت بصيغة موحّدة (أو null إن كان غير صالح).
  * لا نكتفي بالمقارنة النصية: العنوان الواحد له عدة صيغ ("::1" و"0:0:...:1")
  *  والقصّ بالسلسلة يعطي مفاتيح مختلفة ⇒ يُتجاوز الحدّ بتغيير الصيغة فقط. */
@@ -63,6 +66,12 @@ export function ipKey(req) {
   }
   // يقصّ إلى /64: ثبّت أول 4 مجموعات وأصفّر الباقي ⇒ صيغة موسّعة ثابتة
   return `${g.slice(0, 4).join(":")}::/64`;
+}
+
+/** مفتاح الزائر الواحد: معرّف تبويبه إن أرسله، وإلا عنوانه المعلن. */
+export function visitorKey(req) {
+  const guest = typeof req?.get === "function" ? guestId(req) : null;
+  return guest ? `guest:${guest.toLowerCase()}` : `visitor:${ipKey({ ip: announcedIp(req) })}`;
 }
 
 /** بريد موحّد (lowercase + trim) حتى لا يُتهرَب من الحدّ بتغيير حالة الأحرف.

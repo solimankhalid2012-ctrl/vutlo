@@ -13,13 +13,16 @@ Base URL (dev): `http://localhost:4001/api`
 
 | النطاق | الحد الافتراضي | المتغيّر |
 |---|---|---|
-| `/api/*` | 120 / دقيقة | `API_MAX_PER_MIN` |
-| `POST` على `/api/info`, `/download`, `/playlist`, `/schedule`, `/convert`, `/compress`, `/gif` | 15 / دقيقة | `HEAVY_MAX_PER_MIN` |
+| `/api/*` (عدا `/api/health`) | 240 / دقيقة | `API_MAX_PER_MIN` |
+| `POST` على `/api/info`, `/download`, `/playlist`, `/schedule`, `/convert`, `/compress`, `/gif` | 30 / دقيقة | `HEAVY_MAX_PER_MIN` |
 | `/api/admin/login` | 5 / 15 دقيقة (+ سقف 25/IP) | `LOGIN_MAX_ATTEMPTS`, `LOGIN_IP_MAX_ATTEMPTS` |
 | `/api/contact` | 5 / ساعة | `CONTACT_MAX_PER_HOUR` |
 | `/api/rating` | 30 / 10 دقائق | `RATING_MAX_PER_10MIN` |
-| `/api/upload`, `/api/gif-local` | 30 / 20 في الساعة لكل IP | `UPLOAD_MAX_PER_HOUR`, `GIF_LOCAL_MAX_PER_HOUR` |
+| `/api/upload`, `/api/gif-local` | 30 / 20 في الساعة | `UPLOAD_MAX_PER_HOUR`, `GIF_LOCAL_MAX_PER_HOUR` |
 | `/api/bot/*` | حد `/api/*` العام + تقييد داخلي لكل محادثة | `BOT_MAX_PER_MIN` |
+
+الحدود **لكل زائر** (`X-Guest-Id`، وإلا عنوانه المعلن من الوسيط)، فوقها سقف لكل عنوان IP
+يساوي الحد × `SHARED_IP_FACTOR` (12). دخول الأدمن وحده يعتمد العنوان الموثوق مباشرة.
 
 ## المصادقة والملكية
 

@@ -13,9 +13,7 @@ import {
   formatDuration,
   toSeconds,
   isUpstreamBlock,
-  permissiveSelector,
-  relaxFormatArgs,
-  isFormatUnavailable,
+  formatSort,
   parseProgress,
   getJob,
   listJobs,
@@ -113,15 +111,15 @@ describe("buildYtdlpArgs", () => {
     expect(after(args, "--audio-format")).toBe("mp3");
   });
 
-  it("يحدّ ارتفاع الـ GIF بـ 480 لتنفيذ أسرع", () => {
+  it("يحدّ دقة مصدر الـ GIF بـ 480 لتنفيذ أسرع", () => {
     const args = buildYtdlpArgs("job_x", { format: "gif", quality: "2160p" });
-    expect(after(args, "-f")).toContain("height<=480");
+    expect(after(args, "-S")).toContain("res:480");
   });
 
-  it("يستخدم الارتفاع الصحيح لكل جودة", () => {
-    expect(after(buildYtdlpArgs("j", { quality: "360p" }), "-f")).toContain("height<=360");
-    expect(after(buildYtdlpArgs("j", { quality: "2160p" }), "-f")).toContain("height<=2160");
-    expect(after(buildYtdlpArgs("j", { quality: "غير معروف" }), "-f")).toContain("height<=1080");
+  it("يستخدم الدقة الصحيحة لكل جودة", () => {
+    expect(after(buildYtdlpArgs("j", { quality: "360p" }), "-S")).toContain("res:360");
+    expect(after(buildYtdlpArgs("j", { quality: "2160p" }), "-S")).toContain("res:2160");
+    expect(after(buildYtdlpArgs("j", { quality: "غير معروف" }), "-S")).toContain("res:1080");
   });
 
   it("يضبط عدد الخيوط بين 1 و16", () => {
@@ -169,39 +167,31 @@ describe("buildYtdlpArgs", () => {
   });
 });
 
-describe("اختيار ترميز متوافق (تفادي AV1 داخل mp4)", () => {
-  it("يطلب avc1/mp4 أولاً لا bv* العام", () => {
-    // سببّب شكاوى "الجودة ضعيفة/الملف لا يعمل": bv* كان يختار av1 لأن حجمه
-    // أصغر، فيخرج ملف 1080p av1 داخل mp4 لا تشغّله أغلب أجهزة ويندوز/الهواتف.
-    const sel = after(buildYtdlpArgs("j1", { url: "https://youtu.be/a", format: "mp4" }), "-f");
-    expect(sel).toContain("vcodec^=avc1");
-    expect(sel).toContain("ext=mp4");
-    expect(sel).not.toMatch(/bv\*/);
-    expect(sel).toContain("[height<=1080]");
+describe("اختيار الصيغة — تفضيل لا إقصاء", () => {
+  const args = (o) => buildYtdlpArgs("j1", { format: "mp4", ...o });
+
+  it("المحدد يقبل كل مصدر، والصوت وحده آخر خيار", () => {
+    // كان «bestaudio» خياراً ثانياً قبل الفيديو المدمج ⇒ تيك توك أعطى ملف صوت.
+    const order = after(args(), "-f").split("/");
+    expect(order[0]).toBe("bv*+ba");
+    expect(order.at(-1)).toBe("ba");
+    expect(order.indexOf("b")).toBeLessThan(order.indexOf("ba"));
+    expect(order).toContain("bv*"); // مقطع صامت بلا مسار صوت
   });
 
-  it("يفضّل m4a/AAC للصوت داخل حاوية mp4", () => {
-    // Opus داخل mp4 لا يشغّله QuickTime وبعض أجهزة أندرويد.
-    const sel = after(buildYtdlpArgs("j1", { url: "https://youtu.be/a", format: "mp4" }), "-f");
-    expect(sel).toContain("bestaudio[ext=m4a]");
+  it("حتى 1080p يتقدّم H.264 المتوافق مع كل جهاز (لا AV1 داخل mp4)", () => {
+    for (const h of [360, 720, 1080]) expect(formatSort("mp4", h)).toMatch(new RegExp(`^vcodec:h264,res:${h},acodec:aac`));
   });
 
-  it("لا يفرض قيود mp4 على webm/mkv", () => {
-    const sel = after(buildYtdlpArgs("j1", { url: "https://youtu.be/a", format: "webm" }), "-f");
-    expect(sel).not.toContain("vcodec^=avc1");
-    expect(sel).toContain("[height<=1080]");
+  it("فوق 1080p تتقدّم الجودة المطلوبة: 4K لا تنزل إلى 1080p", () => {
+    for (const h of [1440, 2160, 4320]) expect(formatSort("mp4", h)).toMatch(new RegExp(`^res:${h},`));
   });
 
-  it("المحدد المتساهل يفضّل avc1 أيضاً بدل bv*", () => {
-    expect(permissiveSelector("mp4")).toContain("vcodec^=avc1");
-    expect(permissiveSelector("mp4")).not.toMatch(/bv\*/);
-    expect(permissiveSelector("mp3")).toBe("ba/b");
-    // الاستبدال يحافظ على بقية الوسائط
-    const args = buildYtdlpArgs("j1", { url: "https://youtu.be/a", format: "mp4" });
-    const relaxed = relaxFormatArgs(args, "mp4");
-    expect(after(relaxed, "-f")).toBe(permissiveSelector("mp4"));
-    expect(after(relaxed, "--merge-output-format")).toBe("mp4");
-    expect(relaxed).toEqual(expect.arrayContaining(["--newline", "--progress"]));
+  it("webm له ترميزه وحاوية بديلة، وmkv بلا قيد ترميز", () => {
+    expect(formatSort("webm", 1080)).toContain("vcodec:vp9");
+    expect(after(args({ format: "webm" }), "--merge-output-format")).toBe("webm/mkv");
+    expect(formatSort("mkv", 1080)).toBe("res:1080");
+    expect(after(args(), "--merge-output-format")).toBe("mp4");
   });
 });
 
@@ -372,43 +362,7 @@ describe("job store", () => {
   });
 });
 
-describe("الشبكة الآمنة عند عدم توفّر الصيغة", () => {
-  it("المحدد المتساهل بلا تقييد ارتفاع ومعه avc1 لـmp4", () => {
-    expect(permissiveSelector("mp4")).toBe("bestvideo[vcodec^=avc1][ext=mp4]+bestaudio/bestvideo+bestaudio/best");
-    expect(permissiveSelector("mkv")).toBe("bestvideo+bestaudio/best");
-    expect(permissiveSelector("webm")).toBe("bestvideo+bestaudio/best");
-    expect(permissiveSelector("gif")).toBe("bestvideo+bestaudio/best");
-  });
-
-  it("MP3 يظل صوتاً فقط في الوضع المتساهل", () => {
-    expect(permissiveSelector("mp3")).toBe("ba/b");
-  });
-
-  it("يستبدل قيمة -f فقط ويحفظ بقية الوسائط", () => {
-    const args = buildYtdlpArgs("j1", { format: "mp4", quality: "2160p (4K)" });
-    expect(after(args, "-f")).toContain("height<=2160");
-    const relaxed = relaxFormatArgs(args, "mp4");
-    const i = args.indexOf("-f");
-    const j = relaxed.indexOf("-f");
-    expect(relaxed[j + 1]).toBe(permissiveSelector("mp4"));
-    expect(relaxed.slice(0, j)).toEqual(args.slice(0, i));
-    expect(relaxed.slice(j + 2)).toEqual(args.slice(i + 2));
-    expect(relaxed).toHaveLength(args.length);
-  });
-
-  it("لا يغيّر المصفوفة الأصلية", () => {
-    const args = buildYtdlpArgs("j2", { format: "mp4" });
-    const relaxed = relaxFormatArgs(args, "mp4");
-    expect(relaxed).not.toBe(args);
-    expect(after(args, "-f")).toContain("height<=");
-  });
-
-  it("يتعرّف على خطأ الصيغة غير المتاحة فقط", () => {
-    expect(isFormatUnavailable("ERROR: Requested format is not available")).toBe(true);
-    expect(isFormatUnavailable("ERROR: unable to extract yt initial data")).toBe(false);
-    expect(isFormatUnavailable("")).toBe(false);
-  });
-
+describe("ثوابت المحرك", () => {
   it("يمرّر مسار ffmpeg صريحاً فقط عند ضبط FFMPEG_PATH", () => {
     const args = buildYtdlpArgs("j3", { format: "mp4" });
     const got = after(args, "--ffmpeg-location");

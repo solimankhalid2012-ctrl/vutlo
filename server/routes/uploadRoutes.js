@@ -16,8 +16,7 @@
 import express from "express";
 import fs from "fs";
 import path from "path";
-import rateLimit from "express-rate-limit";
-import { ipKey } from "../config/rateKeys.js";
+import { fairLimiter, LIMITS } from "../config/limits.js";
 import { guestId } from "../middleware/guest.js";
 import { clampGifArgs, GIF_DITHERERS, GIF_DEFAULTS, gifFromPath } from "../services/ffmpegService.js";
 import {
@@ -30,24 +29,10 @@ const VIDEO_EXTS = new Set(["mp4", "mov", "webm", "mkv", "avi", "m4v", "mpg", "m
 const VIDEO_MIME = /^video\//i;
 
 /** حدّ الرفع لكل الضيوف ⇒ يمنع استنزاف ذاكرة الخادم. */
-const uploadLimiter = rateLimit({
-  windowMs: 60 * 60_000,
-  max: Number(process.env.UPLOAD_MAX_PER_HOUR || 30),
-  keyGenerator: ipKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "عمليات رفع كثيرة — جرّب بعد قليل" },
-});
+const uploadLimiter = fairLimiter({ windowMs: 60 * 60_000, max: LIMITS.uploadPerHour, message: "عمليات رفع كثيرة — جرّب بعد قليل" });
 
 /** حدّ منفصل لتحويل GIF (كل عملية FFmpeg ثقيلة: عملية + cpu + قرص) */
-const gifLimiter = rateLimit({
-  windowMs: 60 * 60_000,
-  max: Number(process.env.GIF_LOCAL_MAX_PER_HOUR || 20),
-  keyGenerator: ipKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "تحويلات كثيرة — انتظر قليلاً" },
-});
+const gifLimiter = fairLimiter({ windowMs: 60 * 60_000, max: LIMITS.gifPerHour, message: "تحويلات كثيرة — انتظر قليلاً" });
 
 /** اسم الملف الأصلي يأتي في الترويسة (URL-encoded) — لا يمرّ على أي query string
  *  فلا يتحوّل إلى سجلّ قابل للتلاعب، وننقّيه بـsafeName داخل المخزن. */

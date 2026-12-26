@@ -46,16 +46,19 @@ export default function ScheduleBox({ initialUrl = "" }) {
       }));
       return rows;
     } catch {
-      return []; // القائمة ثانوية: الشبكة قد تعود في الدورة التالية
+      return null; // القائمة ثانوية: الشبكة قد تعود في الدورة التالية
     }
   }, []);
 
   useEffect(() => {
     alive.current = true;
     let timer = null;
+    let active = true;
     const loop = async () => {
-      const rows = document.hidden ? null : await refresh();
-      const active = !rows || rows.some((s) => ["pending", "running"].includes(s.status) || (s.jobId && !settled.current[s.jobId]));
+      // مع جدولة معلّقة نتابع حتى والتبويب مخفي: هذا الطلب نفسه يُبقي الخادم
+      // المجاني مستيقظاً، ونومه قبل الموعد كان يُسقط الجدولة.
+      const rows = document.hidden && !active ? null : await refresh();
+      if (rows) active = rows.some((s) => ["pending", "running"].includes(s.status) || (s.jobId && !settled.current[s.jobId]));
       if (alive.current) timer = setTimeout(loop, active ? REFRESH_MS : REFRESH_MS * 6);
     };
     loop();

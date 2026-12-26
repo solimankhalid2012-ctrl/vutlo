@@ -26,7 +26,8 @@
     "badge2": "Kayıt gerekmez",
     "badge3": "Reklamsız",
     "pasteTooltip": "Panodan yapıştır",
-    "voiceTooltip": "Sesli arama"
+    "voiceTooltip": "Sesli arama",
+    "slowHint": "Hâlâ inceleniyor — sunucu uyku modundaysa bir dakika sürebilir."
   },
   "preview": {
     "readyTitle": "Video indirilmeye hazır",

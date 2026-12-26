@@ -79,12 +79,10 @@ export function aria2cCommand() {
 const aria2Args = (cmd, n) => ["--downloader", cmd, "--downloader-args", `aria2c:-x ${n} -s ${n} --min-split-size=1M`];
 
 // عملاء يوتيوب تُجرَّب بالترتيب عند فشل يوتيوب (bot check / 429 / 403).
-// الأول هو الافتراضي (بلا تحديد). عملاء embedded/android أضيفوا أولاً بعد
-// الافتراضي لأنهم يجتازون فحص "Sign in to confirm you're not a bot" في
-// مراكز البيانات غالباً بلا كوكيز، و tv/web_safari شبكة أمان أوسع.
+// الأول هو الافتراضي (بلا تحديد). الأسماء من INNERTUBE_CLIENTS في yt-dlp:
+// اسم غير معروف (android_embedded سابقاً) يُتجاهل بصمت فتضيع محاولة كاملة.
 const YT_FALLBACKS = [
   [],
-  ["--extractor-args", "youtube:player_client=android_embedded"],
   ["--extractor-args", "youtube:player_client=web_embedded"],
   ["--extractor-args", "youtube:player_client=tv"],
   ["--extractor-args", "youtube:player_client=web_safari"],
@@ -121,8 +119,12 @@ const jobs = new Map();
 const JOB_TTL = 1000 * 60 * 60; // ساعة بعد الانتهاء — ثم تُنظَّف
 const JOB_MAX_RUNTIME = 1000 * 60 * 60; // سقف زمن المحاولة الواحدة
 const MAX_JOBS = 200;
-/** أقصى عدد عمليات yt-dlp متزامنة. كان معرّفاً في .env بلا أي استخدام فعلي. */
-const MAX_CONCURRENT = Math.max(1, Number(process.env.MAX_CONCURRENT) || 4);
+/** حاوية صغيرة (خطة مجانية 512MB وعُشر معالج)؟ التوازي الزائد فيها يُبطئ الكل
+ *  حتى تنتهي مهلهم جميعاً بدل أن ينجزوا بالتتابع. */
+const containerMemory = Number(process.constrainedMemory?.()) || 0;
+const SMALL_HOST = containerMemory > 0 && containerMemory < 1024 ** 3;
+/** أقصى عدد تحميلات yt-dlp متزامنة */
+const MAX_CONCURRENT = Math.max(1, Number(process.env.MAX_CONCURRENT) || (SMALL_HOST ? 2 : 4));
 
 // الجودة ← أقصى ارتفاع
 const HEIGHT = {
@@ -138,29 +140,24 @@ export function qualityHeight(quality) {
 }
 
 /**
- * محدد متساهل بلا تقييد ارتفاع — شبكة أمان عندما لا تتوفر الصيغة/الجودة
- * المطلوبة لهذا الفيديو تحديداً (يحدث مع الفيديوهات القديمة أو القصيرة).
- *كان "bv*+ba" فيختار AV1/VP9 أيضاً فنُخرج ملفاً غير قابل للتشغيل على
- * أجهزة كثيرة ⇒ نفضّل avc1/mp4 هنا أيضاً.
+ * اختيار الصيغة: محدد يقبل أي مصدر + ترتيب تفضيل (-S) بدل شروط إقصاء.
+ *
+ * الشروط القديمة [height<=H][vcodec^=avc1] كانت تعطي نتائج خاطئة بصمت:
+ *  • موقع بلا مسار m4a منفصل (تيك توك، X…) ⇒ ملف صوت فقط بدل الفيديو.
+ *  • طلب 1440p/4K بصيغة MP4 من يوتيوب ⇒ 1080p، لأن H.264 هناك لا يتجاوزها.
+ *  • فيديو عمودي 1080×1920 ⇒ نسخة 608×1080، لأن الارتفاع هو البعد الأكبر.
+ * res في -S تقيس البعد الأصغر، وتأخذ الأقرب إن لم توجد الجودة المطلوبة.
  */
-export function permissiveSelector(format) {
-  if (format === "mp3") return "ba/b";
-  if (format === "mp4") return "bestvideo[vcodec^=avc1][ext=mp4]+bestaudio/bestvideo+bestaudio/best";
-  return "bestvideo+bestaudio/best";
-}
+const VIDEO_SELECTOR = "bv*+ba/b/bv*/ba"; // مع صوت، ثم مدمج، ثم صامت، ثم صوت فقط
 
-/** يستبدل قيمة -f في مصفوفة الوسائط بمحدد متساهل (ويبقي كل شيء آخر) */
-export function relaxFormatArgs(args, format) {
-  const i = args.indexOf("-f");
-  if (i === -1 || i === args.length - 1) return args;
-  const next = [...args];
-  next[i + 1] = permissiveSelector(format);
-  return next;
-}
-
-/** هل فشل لأن الصيغة/الجودة المطلوبة غير متاحة لهذا الفيديو؟ */
-export function isFormatUnavailable(raw) {
-  return /Requested format is not available/i.test(String(raw || ""));
+export function formatSort(format, height) {
+  if (format === "webm") return `res:${height},vcodec:vp9,acodec:opus`;
+  if (format !== "mp4") return `res:${height}`;
+  // حتى 1080p يتقدّم H.264: يعمل على كل جهاز، بخلاف AV1/HEVC على كثير من
+  // حواسيب Windows. فوقها لا يوجد H.264 غالباً، فالجودة المطلوبة هي الأولى.
+  return height <= 1080
+    ? `vcodec:h264,res:${height},acodec:aac,ext:mp4:m4a`
+    : `res:${height},vcodec:h264,acodec:aac,ext:mp4:m4a`;
 }
 
 /**
@@ -257,6 +254,11 @@ export function explainFailure(raw, code) {
     pick(/members-only|Join this channel/i, "الفيديو للأعضاء فقط — يحتاج اشتراك القناة") ||
     pick(/age.?restricted|inappropriate for some users/i, "الفيديو مقيّد بالعمر — يحتاج كلمة سر أو حساب") ||
     pick(/Requested format is not available/i, "الجودة/الصيغة المطلوبة غير متاحة لهذا الفيديو — جرّب جودة أقل") ||
+    pick(/Account authentication is required|only works when logged.in|login required|requires? (?:a )?login|Use --cookies/i,
+      "هذا المحتوى يتطلب تسجيل الدخول في الموقع المصدر — جرّب رابطاً عاماً") ||
+    pick(/attempting impersonation|impersonate target/i,
+      "هذا الموقع يرفض الاتصال من خوادم الاستضافة — جرّب رابطاً من موقع آخر") ||
+    pick(/No video could be found/i, "لا يوجد فيديو في هذا الرابط") ||
     pick(/Unsupported URL|No video formats found/i, "الرابط غير مدعوم أو لا يحتوي فيديو قابل للتحميل") ||
     pick(/is not a valid URL|Unable to parse URL/i, "الرابط غير صالح") ||
     pick(/ffmpeg (is )?not (installed|found)|ffmpeg.*not found/i,
@@ -286,6 +288,12 @@ function lastMeaningfulLine(text) {
     .slice(0, 160);
 }
 
+/** حالة المحرك بلا انتظار: آخر نتيجة معروفة، والتحديث يجري في الخلفية. */
+export function ytdlpHealth() {
+  ytdlpStatus().catch(() => { /* الحالة نفسها تحمل السبب */ });
+  return statusCache.value || { ok: null, version: null, reason: "قيد التحقق" };
+}
+
 /** هل الأداة متاحة ونشطة؟ (لعرض حالة واضحة بدل الأخطاء الغامضة) */
 let statusCache = { at: 0, value: null };
 const STATUS_TTL = 5 * 60_000;
@@ -294,9 +302,16 @@ export async function ytdlpStatus(force = false) {
   // فحص الصحة يتكرر كل ثوانٍ؛ لا داعي لتشغيل yt-dlp في كل مرة.
   const ttl = statusCache.value?.ok ? STATUS_TTL : STATUS_FAIL_TTL;
   if (!force && statusCache.value && Date.now() - statusCache.at < ttl) return statusCache.value;
+  if (statusCheck) return statusCheck;
+  statusCheck = checkYtdlp().finally(() => { statusCheck = null; });
+  return statusCheck;
+}
+
+let statusCheck = null;
+async function checkYtdlp() {
   let value;
   try {
-    const { stdout } = await exec(YTDLP, ["--version"], { timeout: 8000 });
+    const { stdout } = await exec(YTDLP, ["--version"], { timeout: 45_000 });
     // لا نكشف مسار التنفيذ الداخلي؛ الإصدار وحده كافٍ للتشخيص.
     value = { ok: true, version: String(stdout).trim() };
   } catch (e) {
@@ -356,28 +371,12 @@ export function buildYtdlpArgs(jobId, {
     //استخراج الصوت 320kbps — تحميل الصوت فقط (لا تنزيل الفيديو كاملاً)
     args.push("-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", "320K");
   } else if (format === "gif") {
-    //نحمّل نسخة صغيرة ثم نحوّلها GIF عبر FFmpeg بعد الانتهاء
-    args.push("-f", `bv*[height<=${Math.min(h, 480)}]+ba/b[height<=${Math.min(h, 480)}]/b`);
-    args.push("--merge-output-format", "mp4");
+    // نسخة صغيرة بلا حاجة للصوت، ثم تتحوّل إلى GIF عبر FFmpeg بعد الانتهاء
+    args.push("-f", "bv*/b", "-S", `res:${Math.min(h, 480)},vcodec:h264`);
   } else {
-    //فيديو: أفضل صورة ≤ الارتفاع + أفضل صوت ثم دمج.
-    //كان "bv*[height<=H]+ba" ⇒ يختار yt-dlp ترميز AV1/VP9-efficient لأنها
-    // أصغر حجماً، فيخرج ملف 1080p بترميز av1 داخل حاوية mp4: جودته النهائية
-    // سيئة على أي جهاز لا يدعم AV1 (معظم مشغّلات Windows والهواتف)، ويبدو
-    // للمستخدم "محطّم/ضعيف". نطلب avc1 (H.264) داخل mp4 أولاً لأنها المرجع
-    // الذي يشغّله كل جهاز، ونترك البدائل خلفها.
-    const cont = ["mp4", "webm", "mkv"].includes(format) ? format : "mp4";
-    const vcodec = format === "mp4" ? "[vcodec^=avc1][ext=mp4]" : "";
-    // الصوت: m4a/AAC داخل mp4 هو الأوسع توافقاً (opus داخل mp4 لا يشغّله
-    // QuickTime وأجزاء من أندرويد). نفضّله ثم نترك البدائل خلفه.
-    const audio = format === "mp4" ? "bestaudio[ext=m4a]/bestaudio" : "bestaudio";
-    args.push(
-      "-f",
-      // 1) avc1/mp4 + m4a (الأوسع توافقاً)  2) أي ترميز بنفس الارتفاع  3) best المدمج
-      // 4) مواقع لا تعلن الارتفاع إطلاقاً (<=? يقبل المجهول) بدل محاولة أولى فاشلة دائماً
-      `bestvideo${vcodec}[height<=${h}]+${audio}/bestvideo[height<=${h}]+${audio}/best[height<=${h}]/best[height<=?${h}]`,
-    );
-    args.push("--merge-output-format", cont);
+    args.push("-f", VIDEO_SELECTOR, "-S", formatSort(format, h));
+    // حاوية لا تقبل ترميز المصدر (H.264 داخل webm) كانت تُفشل الدمج ⇒ mkv بديل
+    args.push("--merge-output-format", format === "webm" ? "webm/mkv" : format);
   }
 
   if (videoPassword) args.push("--video-password", videoPassword); // روابط محمية
@@ -409,6 +408,46 @@ const INFO_TTL = 10 * 60_000;
 const INFO_CACHE_MAX = 200;
 
 /** نمط حاجز "إثبات إنسان" على يوتيوب (شائع جداً من عناوين مراكز البيانات). */
+/** زمن كامل للتحليل بما فيه الانتظار — أقل من مهلة Vercel (120 ثانية) ليصل ردّنا نحن. */
+const LOOKUP_BUDGET_MS = 100_000;
+const LOOKUP_ATTEMPT_MS = 60_000;
+const MAX_LOOKUPS = Math.max(1, Number(process.env.MAX_INFO_CONCURRENT) || 2);
+const MAX_LOOKUPS_WAITING = 40;
+const BUSY_MESSAGE = "الخادم مشغول الآن — أعد المحاولة بعد لحظات";
+let lookups = 0;
+const lookupQueue = [];
+
+/**
+ * تشغيل yt-dlp للتحليل بالدور. بلا طابور كانت ثمانية تحليلات متزامنة تتقاسم
+ * معالجاً واحداً صغيراً، فتتجاوز كلها المهلة وتفشل معاً رغم أن كل واحد منها
+ * يحتاج 5 ثوانٍ فقط.
+ */
+async function lookup(args, { deadline, maxBuffer }) {
+  if (lookups >= MAX_LOOKUPS) {
+    if (lookupQueue.length >= MAX_LOOKUPS_WAITING) throw httpError(503, BUSY_MESSAGE);
+    await new Promise((resolve, reject) => {
+      const entry = { resolve };
+      entry.timer = setTimeout(() => {
+        lookupQueue.splice(lookupQueue.indexOf(entry), 1);
+        reject(httpError(503, BUSY_MESSAGE));
+      }, Math.max(0, deadline - Date.now() - 5000));
+      lookupQueue.push(entry);
+    });
+  } else lookups += 1;
+  try {
+    const timeout = Math.max(5000, Math.min(LOOKUP_ATTEMPT_MS, deadline - Date.now()));
+    return (await exec(YTDLP, args, { timeout, maxBuffer, windowsHide: true })).stdout;
+  } catch (e) {
+    if (e?.killed && e.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+      throw httpError(504, "تأخر الموقع المصدر في الرد — أعد المحاولة بعد لحظات");
+    throw e;
+  } finally {
+    const next = lookupQueue.shift();
+    if (next) { clearTimeout(next.timer); next.resolve(); } // الخانة تنتقل إليه مباشرة
+    else lookups -= 1;
+  }
+}
+
 const WALL_RE = /Sign in to confirm|not a bot|Failed to extract (any )?player/i;
 const WALL_MESSAGE = "يوتيوب يحجب عنوان خادمنا حالياً (فحص «لست روبوت») — جرّب لاحقاً أو رابطاً من موقع آخر؛ بقية المواقع تعمل.";
 /** تلميح للمشغّل في السجل فقط: الزائر لا يستطيع ضبط بيئة الخادم. */
@@ -418,11 +457,19 @@ const wallHint = () => console.warn(
     : "[yt-dlp] حاجز يوتيوب — اضبط YTDLP_COOKIES_B64 (أو YTDLP_PROXY) لتجاوزه",
 );
 
+/** تحليلات جارية: ضغطتان على نفس الرابط تتشاركان عملية واحدة. */
+const pendingInfo = new Map();
+
 export async function getVideoInfo(url) {
   const safe = await assertUrl(url);
   const hit = infoCache.get(safe);
   if (hit && Date.now() - hit.at < INFO_TTL) return hit.data;
+  if (!pendingInfo.has(safe)) pendingInfo.set(safe, readInfo(safe).finally(() => pendingInfo.delete(safe)));
+  return pendingInfo.get(safe);
+}
 
+async function readInfo(safe) {
+  const deadline = Date.now() + LOOKUP_BUDGET_MS;
   let lastErr = null;
   let wallFlagged = false;
   let attempt = 0;
@@ -431,10 +478,11 @@ export async function getVideoInfo(url) {
     // الباقي بالمثل — لا نحرق 5× 20ث+ (كان التحليل يعلق ~2 دقيقة). نوقف فوراً
     // ونُعطي رسالة واضحة. أما الأعطال المؤقتة العادية فنُكمل الشلال كاملاً.
     if (attempt >= 2 && wallFlagged) break;
+    if (attempt > 0 && deadline - Date.now() < 15_000) break; // لا وقت لمحاولة كاملة
     attempt++;
     try {
       const args = ["--dump-json", "--no-playlist", "--no-warnings", "--socket-timeout", "10", ...jsRuntimeArgs(), ...proxyArgs(), ...(COOKIES ? ["--cookies", COOKIES] : []), ...extra, safe];
-      const { stdout } = await exec(YTDLP, args, { timeout: 25000, maxBuffer: 16 * 1024 * 1024 });
+      const stdout = await lookup(args, { deadline, maxBuffer: 32 * 1024 * 1024 });
       const data = JSON.parse(stdout.split("\n").filter(Boolean)[0]);
       const info = {
         id: data.id, title: data.title || "Untitled",
@@ -448,6 +496,7 @@ export async function getVideoInfo(url) {
       infoCache.set(safe, { at: Date.now(), data: info });
       return info;
     } catch (e) {
+      if (e.expose) throw e; // مشغول أو تأخر المصدر: رسالته جاهزة، والإعادة تزيد الحمل
       lastErr = e;
       // لا نُعيد المحاولة إلا لأخطاء يوتيوب المؤقتة
       if (!isUpstreamBlock(e.stderr)) break;
@@ -475,9 +524,9 @@ const MAX_PLAYLIST = Math.max(1, Number(process.env.PLAYLIST_MAX_ITEMS) || 500);
 export async function getPlaylist(url) {
   const safe = await assertUrl(url);
   try {
-    const { stdout } = await exec(
-      YTDLP, ["--flat-playlist", "-J", "--no-warnings", "--playlist-end", String(MAX_PLAYLIST + 1), ...jsRuntimeArgs(), ...proxyArgs(), ...(COOKIES ? ["--cookies", COOKIES] : []), safe],
-      { timeout: 60000, maxBuffer: 32 * 1024 * 1024 }
+    const stdout = await lookup(
+      ["--flat-playlist", "-J", "--no-warnings", "--playlist-end", String(MAX_PLAYLIST + 1), ...jsRuntimeArgs(), ...proxyArgs(), ...(COOKIES ? ["--cookies", COOKIES] : []), safe],
+      { deadline: Date.now() + LOOKUP_BUDGET_MS, maxBuffer: 32 * 1024 * 1024 }
     );
     const data = JSON.parse(stdout);
     const found = (data.entries || []).filter(Boolean);
@@ -772,18 +821,6 @@ function runAttempt(job, args, attempt) {
 
     //يوتيوب رفض العميل الحالي؟ جرّب عميلاً بديلاً قبل إظهار الخطأ
     const raw = stderrTail.join("\n");
-
-    //الجودة/الصيغة غير متاحة لهذا الفيديو → إعادة محاولة واحدة بمحدد
-    // متساهل (أفضل صيغة موجودة) بدل إظهار خطأ للمستخدم.
-    if (!job.formatRelaxed && isFormatUnavailable(raw)) {
-      const relaxed = relaxFormatArgs(args, job.format);
-      if (relaxed !== args) {
-        job.formatRelaxed = true;
-        console.warn(`[job ${job.jobId}] الصيغة غير متاحة — إعادة محاولة بمحدد متساهل`);
-        retryLater(job, relaxed, attempt, 300, "الجودة المطلوبة غير متاحة لهذا الفيديو — جارٍ التحميل بأفضل صيغة متاحة");
-        return;
-      }
-    }
 
     //حاجز "لست روبوت" (IP مُسجَّل): بعد محاولتين سيفشل الباقي بالمثل —
     // ننهي بسرعة برسالة واضحة بدل دقائق من الانتظار بلا فائدة.

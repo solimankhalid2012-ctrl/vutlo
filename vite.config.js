@@ -7,7 +7,7 @@ const API = "http://localhost:4001";
 // jsdom لكل ملف كان يستهلك معظم زمن المجموعة بلا حاجة لاختبارات الخادم.
 const DOM_TESTS = [
   "tests/**/*.test.jsx",
-  "tests/{buildStamp,consentWithdrawal,errorReporter,jsonSafety,privacy-rights,theme}.test.js",
+  "tests/{buildStamp,consentWithdrawal,errorReporter,jsonSafety,privacy-rights,theme,wakeUp}.test.js",
 ];
 
 // الافتراضي 5s كان يُفشل على جهاز مشغول بالمهلة لا بخطأ حقيقي (تركيب التطبيق،

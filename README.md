@@ -42,8 +42,8 @@ npm run server   # الباكند على 4001 (للتطوير المحلي فق�
 
 - Node **22.12+** (تم التطوير والاختبار على `v24.18.0`)
 - `yt-dlp` و`ffmpeg` في `PATH`، أو اضبط `YTDLP_BIN` و`FFMPEG_PATH` في `.env`
-- قاعدة البيانات: SQLite عبر Prisma — `DATABASE_URL=file:./dev.db` (لا تحتاج Postgres)
-- للإنتاج: `ADMIN_JWT_SECRET` مستقل عن `JWT_SECRET` (إلزامي)، و`ADMIN_PASS_HASH`، و`ADMIN_EMAIL`، و`DATABASE_URL` دائم
+- قاعدة البيانات **اختيارية** (التقييمات والجدولات فقط): SQLite عبر `DATABASE_URL=file:./dev.db`، أو اتركها فارغة
+- للإنتاج: `ADMIN_JWT_SECRET` مستقل عن `JWT_SECRET` (إلزامي)، و`ADMIN_PASS_HASH`، و`ADMIN_EMAIL`
 - على Render: املأ هذه القيم في لوحة الخدمة (`sync: false`)؛ يوقف السيرفر إقلاعه إن غابت، ولا تُكتب أسرار في المستودع أو السجلات
 
 > PWA: **غير مثبَّت بعد** — لا يوجد service worker، لذا التثبيت كتطبيق غير متاح
@@ -86,7 +86,7 @@ npm run server   # الباكند على 4001 (للتطوير المحلي فق�
 ## الباكند
 
 - `server/server.js` — Express + Helmet + CORS + RateLimit
-  (`API_MAX_PER_MIN=120` عام، `HEAVY_MAX_PER_MIN=15` للعمليات الثقيلة،
+  (لكل زائر: `API_MAX_PER_MIN=240` عام، `HEAVY_MAX_PER_MIN=30` للعمليات الثقيلة، وسقف أعلى لكل IP — `server/config/limits.js`،
   `LOGIN_MAX_ATTEMPTS=5/15min` **لدخول الأدمن فقط**، `CONTACT_MAX_PER_HOUR=5`)
 - `server/middleware/guest.js` — يتحقق من `X-Guest-Id` (UUID فقط)
 - `server/middleware/adminAuth.js` — توكن الأدمن بسر مستقل وجمهور `vutlo-admin`
@@ -95,8 +95,8 @@ npm run server   # الباكند على 4001 (للتطوير المحلي فق�
   retries، MP3 بجودة 320kbps، `--continue` للاستئناف)؛ لا سجل مركزي
 - `server/services/ffmpegService.js` — التحويل/الضغط/GIF مع طابور محدود
   (`MAX_FFMPEG=2` متوازٍ، و`FFMPEG_MAX_WAITING=6` منتظر، والباقي يُرفض بخطأ واضح)
-- `server/services/db.js` — SQLite محلياً وPostgreSQL في الإنتاج عبر Prisma. عند فشل
-  الاتصال: التطوير يعود إلى وضع الذاكرة مع تحذير، والإنتاج يرفض الإقلاع بكود خروج 1.
+- `server/services/db.js` — SQLite محلياً وPostgreSQL في الإنتاج عبر Prisma. بلا
+  قاعدة، أو إن اختفت أثناء التشغيل، يكمل الخادم من الذاكرة مع تحذير في السجل: التنزيل لا يتأثر.
 - `server/config/messages.js` — ترجمة رسائل الخطأ: الواجهة ترسل `X-Lang`، والعربية هي
   الأصل، وبقية اللغات تستلم الإنجليزية. رسالة جديدة بلا ترجمة تُفشل `tests/messages.test.js`.
 - `MAX_CONCURRENT=4` لعمليات yt-dlp المتزامنة؛ ملكية المهام مرتبطة بمعرّف التبويب،

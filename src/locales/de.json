@@ -26,7 +26,8 @@
     "badge2": "Ohne Anmeldung",
     "badge3": "Keine Werbung",
     "pasteTooltip": "Aus Zwischenablage einfügen",
-    "voiceTooltip": "Sprachsuche"
+    "voiceTooltip": "Sprachsuche",
+    "slowHint": "Analyse läuft noch — das kann bis zu einer Minute dauern, wenn der Server im Ruhezustand war."
   },
   "preview": {
     "readyTitle": "Video bereit zum Download",
