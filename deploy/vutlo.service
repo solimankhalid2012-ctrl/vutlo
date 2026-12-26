@@ -18,8 +18,11 @@ Nice=5
 UMask=0007
 # حد أقصى ذاكري آمن لجهاز Always Free المجاني
 MemoryMax=1024M
-# مجلدات قابلة للكتابة
-ReadWritePaths=/opt/vutlo/downloads /opt/vutlo/uploads /opt/vutlo/data
+# الإيقاف المنظّم في server.js ينتهي خلال 8 ثوانٍ
+TimeoutStopSec=15
+# تقليل الصلاحيات: لا رفع امتيازات، و/tmp خاص بالخدمة
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

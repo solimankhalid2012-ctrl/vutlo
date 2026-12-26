@@ -25,11 +25,13 @@ WORKDIR /app
 
 # أدوات التحميل + فحص المختبر + HTTPS
 # yt-dlp يُركَّب عبر pip (مستقل عن المعمارية: يعمل على amd64 وarm64
-# على خلاف الملف المبنّي المنزّل من GitHub الذي يفشل بنِمط ENOEXEC)
+# على خلاف الملف المبنّي المنزّل من GitHub الذي يفشل بنِمط ENOEXEC).
+# [default] يضيف yt-dlp-ejs: سكربتات فك تحدي يوتيوب التي يشغّلها Node؛
+# بدونها يفشل استخراج كثير من فيديوهات يوتيوب رغم وجود محرّك JS.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
        ffmpeg aria2 python3 python3-pip ca-certificates curl \
-  && pip3 install --break-system-packages --no-cache-dir -U yt-dlp \
+  && pip3 install --break-system-packages --no-cache-dir -U "yt-dlp[default]" \
   && rm -rf /var/lib/apt/lists/*
 
 # الاعتماديات الإنتاجية فقط

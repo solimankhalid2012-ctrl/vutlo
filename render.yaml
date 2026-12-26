@@ -34,6 +34,9 @@ services:
         sync: false
       - key: ADMIN_PASS_HASH
         sync: false
+      # بريد دخول لوحة الإدارة — بدونه تبقى اللوحة مقفلة
+      - key: ADMIN_EMAIL
+        sync: false
       # اختياري — رابط الموقع الكامل بعد الإنشاء (للواجهة/CORS الصريحة)
       - key: CLIENT_URL
         value: https://vutlo.vercel.app,https://vutlo-api.onrender.com

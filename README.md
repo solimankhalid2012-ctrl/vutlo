@@ -24,6 +24,7 @@ C:\Users\PC\Desktop\GitHub Projects\videovault-pro
 ```powershell
 cd "C:\Users\PC\Desktop\GitHub Projects\videovault-pro"
 npm install
+npm run db:setup   # مرة واحدة: يولّد عميل Prisma لـSQLite وينشئ الجداول
 # كل شيء في نافذة واحدة (موصى به):
 npm run dev:all
 # أو في طرفية منفصلة:
@@ -90,13 +91,29 @@ npm run server   # الباكند على 4001 (للتطوير المحلي فق�
 - `server/middleware/guest.js` — يتحقق من `X-Guest-Id` (UUID فقط)
 - `server/middleware/adminAuth.js` — توكن الأدمن بسر مستقل وجمهور `vutlo-admin`
 - `server/services/ytdlpService.js` — `yt-dlp` للمعاينة والتحميل
-  (حتى 16 خيطاً، retries، MP3 بجودة 320kbps، `--continue` للاستئناف)؛ لا نقاط ولا سجل مركزي
+  (حتى 16 اتصالاً عبر `aria2c` المرفق في `bin/` على Windows أو المثبّت في النظام،
+  retries، MP3 بجودة 320kbps، `--continue` للاستئناف)؛ لا سجل مركزي
 - `server/services/ffmpegService.js` — التحويل/الضغط/GIF مع طابور محدود
   (`MAX_FFMPEG=2` متوازٍ، و`FFMPEG_MAX_WAITING=6` منتظر، والباقي يُرفض بخطأ واضح)
-- `server/services/db.js` — SQLite عبر Prisma تلقائياً. **لا يوجد متغير `DB_MODE`**؛
-  عند فشل Prisma يعود السيرفر إلى وضع الذاكرة بصمت، وهذا من نقاط الضعف المعروفة.
+- `server/services/db.js` — SQLite محلياً وPostgreSQL في الإنتاج عبر Prisma. عند فشل
+  الاتصال: التطوير يعود إلى وضع الذاكرة مع تحذير، والإنتاج يرفض الإقلاع بكود خروج 1.
+- `server/config/messages.js` — ترجمة رسائل الخطأ: الواجهة ترسل `X-Lang`، والعربية هي
+  الأصل، وبقية اللغات تستلم الإنجليزية. رسالة جديدة بلا ترجمة تُفشل `tests/messages.test.js`.
 - `MAX_CONCURRENT=4` لعمليات yt-dlp المتزامنة؛ ملكية المهام مرتبطة بمعرّف التبويب،
   ولا تُعرض إلا لصاحبها أو للأدمن.
+
+## الاختبارات
+
+```powershell
+npm test              # كل الاختبارات
+npm run test:server   # الخادم فقط (Node بلا jsdom — ثوانٍ)
+npm run test:ui       # الواجهة (jsdom)
+npm run lint
+npm run csp:hashes    # بعد تعديل أي سكربت inline في index.html
+```
+
+`tests/server.live.test.js` يشغّل الخادم الحقيقي على منفذ حر ومجلد مؤقت. لا يحتاج أي
+اختبار إلى شبكة أو yt-dlp.
 
 ## التوثيق
 
@@ -138,9 +155,10 @@ node scripts/make-og-cover.mjs   # صورة المشاركة 1200×630
 
 | الأداة | الحالة |
 |---|---|
-| بوت Telegram |الكود جاهز، لكنه يحتاج `TELEGRAM_BOT_TOKEN` وHTTPS عام؛ لا يعمل مع `127.0.0.1` |
-| بوت WhatsApp |يحتاج توكن Meta حقيقياً؛ و`POST` يتطلب `hub.verify_token` حالياً (Meta لا ترسله) ⇒ غير جاهز |
-| PWA / تثبيت كتطبيق |بلا service worker |
+| بوت Telegram | الكود جاهز ويرسل رابط الملف عند الانتهاء؛ يحتاج `TELEGRAM_BOT_TOKEN` و`TELEGRAM_WEBHOOK_SECRET` وHTTPS عاماً. لم يُجرَّب مع تيليجرام الفعلي |
+| بوت WhatsApp | يتحقق من توقيع Meta (`WHATSAPP_APP_SECRET`) ويرسل رابط الملف؛ يحتاج حساب Meta حقيقياً. لم يُجرَّب مع واتساب الفعلي |
+| الحفظ على سطح المكتب | محلي فقط: يظهر عند فتح الموقع من `localhost` |
+| PWA / تثبيت كتطبيق | بلا service worker |
 | QR |عبر `api.qrserver.com` (يرسل الرابط لطرف ثالث عند الطلب فقط) |
 | مساعد AI |غير منفَّذ (لا يُعلن كميزة متاحة) |
 | رفع لـ R2/S3 |الملفات محلية على القرص |
