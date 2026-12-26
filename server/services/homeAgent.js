@@ -3,6 +3,7 @@
 // يسحب طلباً من الموقع، ينفّذه على خادم محلي في 127.0.0.1، ويرسل الرد على دفعات.
 // ─────────────────────────────────────────────
 import { signHelperRequest } from "../config/helperKey.js";
+import { safeJson } from "../config/safeJson.js";
 
 /** مسارات التنزيل فقط: حتى لو اختُرق الموقع نفسه لا يصل إلى غيرها على الجهاز. */
 const ALLOWED = [
@@ -72,8 +73,10 @@ export function createAgent({ gateway, local, privateKey, fetch: http = globalTh
     while (!stopped) {
       try {
         const res = await call("GET", "/api/helper/next", { timeoutMs: 60_000 });
-        if (res.status === 200) run(await res.json()); // دون انتظار: ملف كبير لا يوقف بقية الطلبات
-        else if (res.status !== 204) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+        if (res.status === 200) {
+          const task = await safeJson(res);
+          if (task.id) run(task); // دون انتظار: ملف كبير لا يوقف بقية الطلبات
+        } else if (res.status !== 204) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
         if (failures) log("عاد الاتصال بالموقع");
         failures = 0;
       } catch (e) {
