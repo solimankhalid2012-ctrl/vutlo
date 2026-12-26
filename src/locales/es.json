@@ -26,7 +26,8 @@
     "badge2": "Sin registro",
     "badge3": "Sin anuncios",
     "pasteTooltip": "Pegar desde el portapapeles",
-    "voiceTooltip": "Búsqueda por voz"
+    "voiceTooltip": "Búsqueda por voz",
+    "slowHint": "Seguimos analizando: puede tardar hasta un minuto si el servidor estaba inactivo."
   },
   "preview": {
     "readyTitle": "Vídeo listo para descargar",

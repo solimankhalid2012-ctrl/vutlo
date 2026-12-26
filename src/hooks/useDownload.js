@@ -3,7 +3,7 @@ import { fetchVideoInfo, startDownload, getJob, cancelJob } from "../services/ap
 import { pick } from "../utils/lang.js";
 
 const POLL_MS = 1500;
-const MAX_POLL_FAILS = 5; // نتسامح مع انقطاع قصير بدل إعلان فشل تحميل شغّال
+const MAX_POLL_FAILS = 12; // نحو دقيقتين بتباعد متزايد: انقطاع قصير لا يعني فشل التحميل
 const MAX_POLL_MS = 90 * 60 * 1000; // أطول من سقف الخادم (ساعة) ⇒ يُنهيه الخادم لا نحن
 
 /**
@@ -95,7 +95,9 @@ export function useDownload() {
           // 403/404 ليست انقطاعاً عابراً: المهمة لتبويب آخر أو حُذفت
           if (e?.status === 403) { stopPolling(); setError(pick("هذه المهمة بدأت في تبويب آخر — أعد التحميل من هذه الصفحة", "This task was started in another tab — start it again from this page")); setStatus("error"); return; }
           if (e?.status === 404) { stopPolling(); setError(pick("المهمة لم تعد موجودة على الخادم — أعد التحميل", "The task no longer exists on the server — start it again")); setStatus("error"); return; }
-          fails += 1;
+          // 429 يعني «تمهّل» لا «فشل»: ننتظر أكثر دون احتسابه
+          fails += e?.status === 429 ? 0 : 1;
+          if (e?.status === 429) { timer.current = setTimeout(tick, POLL_MS * 5); return; }
           if (fails >= MAX_POLL_FAILS) {
             stopPolling();
             setError(pick("تعذّر متابعة التحميل بعد عدة محاولات — قد يكون الاتصال غير مستقر", "Lost track of the download after several attempts — the connection may be unstable"));
@@ -109,7 +111,7 @@ export function useDownload() {
           setStatus("error");
           return;
         }
-        timer.current = setTimeout(tick, POLL_MS);
+        timer.current = setTimeout(tick, POLL_MS * (1 + fails));
       };
       timer.current = setTimeout(tick, POLL_MS);
       return res;

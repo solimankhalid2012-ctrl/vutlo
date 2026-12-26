@@ -26,7 +26,8 @@
     "badge2": "Tanpa daftar",
     "badge3": "Tanpa iklan",
     "pasteTooltip": "Tempel dari papan klip",
-    "voiceTooltip": "Pencarian suara"
+    "voiceTooltip": "Pencarian suara",
+    "slowHint": "Masih menganalisis — bisa memakan waktu hingga satu menit jika server sedang tidur."
   },
   "preview": {
     "readyTitle": "Video siap diunduh",

@@ -147,10 +147,32 @@ describe("إقلاع فاشل ⇒ كود خروج غير صفري", () => {
     expect(await exitCode(start())).toBe(1);
   }, 30_000);
 
-  it("إنتاج بلا DATABASE_URL", async () => {
-    const secret = "Zx9".repeat(12);
-    expect(await exitCode(start({
-      NODE_ENV: "production", JWT_SECRET: `${secret}1`, ADMIN_JWT_SECRET: `${secret}2`, ADMIN_PASS_HASH: "scrypt$1",
-    }))).toBe(1);
+  it("إنتاج بسر أدمن ضعيف", async () => {
+    expect(await exitCode(start({ NODE_ENV: "production", JWT_SECRET: "Zx9".repeat(12), ADMIN_JWT_SECRET: "weak" }))).not.toBe(0);
   }, 30_000);
+});
+
+describe("الإنتاج بلا قاعدة بيانات", () => {
+  it("يُقلع ويقبل التنزيل والتقييم", async () => {
+    const secret = "Zx9".repeat(12);
+    const prodPort = await freePort();
+    const prod = start({
+      NODE_ENV: "production", PORT: String(prodPort), DOWNLOAD_DIR: path.join(tmp, "prod"),
+      JWT_SECRET: `${secret}1`, ADMIN_JWT_SECRET: `${secret}2`, ADMIN_PASS_HASH: "scrypt$1",
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        prod.stdout.on("data", (d) => { if (String(d).includes("Vutlo API on")) resolve(); });
+        prod.once("exit", (code) => reject(new Error(`exited ${code}`)));
+      });
+      const api = (route, body) => fetch(`http://127.0.0.1:${prodPort}/api${route}`, {
+        method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "X-Guest-Id": GUEST }, body: body && JSON.stringify(body),
+      });
+      expect(await (await api("/health")).json()).toMatchObject({ ok: true, db: "memory" });
+      expect((await (await api("/download", { url: LINK })).json()).jobId).toMatch(/^job_/);
+      expect((await (await api("/rating", { stars: 5, clientId: "client-without-db" })).json()).count).toBe(1);
+    } finally {
+      const done = exitCode(prod); prod.kill("SIGKILL"); await done;
+    }
+  }, 40_000);
 });

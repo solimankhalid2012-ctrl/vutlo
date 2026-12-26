@@ -11,21 +11,13 @@
 // العدّاد، وإلا صار العدّاد = عدد الضغطات لا عدد المقيّمين.
 // ─────────────────────────────────────────────────────────
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
-import { ipKey } from "../config/rateKeys.js";
+import { fairLimiter, LIMITS } from "../config/limits.js";
 import { db } from "../services/db.js";
 
 export const ratingRoutes = Router();
 
 /** منع الحشو: التصويت المسموح هو اختيار تغيير رأي بضع مرّات لا آلاف. */
-const ratingLimiter = rateLimit({
-  windowMs: 10 * 60_000,
-  max: Number(process.env.RATING_MAX_PER_10MIN || 30),
-  keyGenerator: ipKey,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "محاولات كثيرة — أعد المحاولة بعد دقائق" },
-});
+const ratingLimiter = fairLimiter({ windowMs: 10 * 60_000, max: LIMITS.ratingPer10Min, message: "محاولات كثيرة — أعد المحاولة بعد دقائق" });
 
 /** الإحصاءات الحالية — تصل إلى الصفحة الرئيسية قبل أي تصويت */
 ratingRoutes.get("/", async (_req, res) => {

@@ -15,6 +15,10 @@ async function safeJson(res) {
   try { return JSON.parse(text); } catch { return {}; }
 }
 
+const GATEWAY = new Set([502, 503, 504]);
+const WAKE_RETRIES = 6;
+const WAKE_WAIT_MS = 5000;
+
 async function req(path, options = {}) {
   const { headers, ...rest } = options;
   let res;
@@ -31,11 +35,28 @@ async function req(path, options = {}) {
   }
   if (!res.ok) {
     const err = await safeJson(res);
-    const e = new Error(err.error || pick(`فشل الطلب (${res.status})`, `Request failed (${res.status})`));
+    // رد بلا JSON بهذه الأكواد من الوسيط لا من خادمنا: نائم أو يُعاد نشره
+    const gateway = !err.error && GATEWAY.has(res.status);
+    const e = new Error(err.error || (gateway
+      ? pick("الخادم لا يستجيب الآن — أعد المحاولة بعد دقيقة", "The server is not responding — try again in a minute")
+      : pick(`فشل الطلب (${res.status})`, `Request failed (${res.status})`)));
     e.status = res.status;
+    e.gateway = gateway;
     throw e;
   }
   return safeJson(res);
+}
+
+/** ينتظر استيقاظ الخادم (نحو 30 ثانية) بدل إعلان فشل لم يحدث على خادمنا أصلاً. */
+async function reqAwake(path, options) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await req(path, options);
+    } catch (e) {
+      if (!e.gateway || attempt >= WAKE_RETRIES) throw e;
+      await new Promise((resolve) => setTimeout(resolve, WAKE_WAIT_MS));
+    }
+  }
 }
 
 /** حماية من ردود غير متوقعة: القوائم يجب أن تبقى مصفوفات حتى لا تنهار الصفحة */
@@ -43,7 +64,7 @@ const asArray = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items
 const asObject = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
 /** POST /api/info — معاينة الفيديو (عنوان + thumbnail + مدة + جودات) */
-export const fetchVideoInfo = (url) => req("/api/info", { method: "POST", body: JSON.stringify({ url }) }).then(asObject);
+export const fetchVideoInfo = (url) => reqAwake("/api/info", { method: "POST", body: JSON.stringify({ url }) }).then(asObject);
 
 /** POST /api/download — بدء التحميل (يُرجع fileUrl / jobId)
  * مصدر واحد للحقيقة: المتجر المشترك (vv-adv) ثم حقول extra الصريحة من النموذج.
@@ -53,7 +74,7 @@ export const startDownload = (url, { quality, format, extra, gif } = {}) => {
   const explicit = Object.fromEntries(
     Object.entries(extra || {}).filter(([, v]) => v !== undefined),
   );
-  return req("/api/download", {
+  return reqAwake("/api/download", {
     method: "POST",
     //gif: خيارات صورة GIF — تُرسل فقط مع format=gif (الخادم يقرؤها عندها)
     body: JSON.stringify({
@@ -71,7 +92,7 @@ export const postContact = (data) => req("/api/contact", { method: "POST", body:
 
 /**POST /api/playlist — عناصر قائمة تشغيل/قناة */
 export const fetchPlaylist = (url) =>
-  req("/api/playlist", { method: "POST", body: JSON.stringify({ url }) }).then((d) => ({
+  reqAwake("/api/playlist", { method: "POST", body: JSON.stringify({ url }) }).then((d) => ({
     ...asObject(d),
     entries: asArray(d?.entries),
   }));
@@ -83,7 +104,13 @@ export const getJob = (id) => req(`/api/job/${id}`).then(asObject);
 export const cancelJob = (id) => req(`/api/job/${id}`, { method: "DELETE" });
 
 /**الجدولة */
-export const scheduleDownload = (payload) => req("/api/schedule", { method: "POST", body: JSON.stringify(payload) });
+export const scheduleDownload = (payload) =>
+  reqAwake("/api/schedule", {
+    method: "POST",
+    // إعادة المحاولة لا تُنشئ جدولة ثانية: الخادم يعيد السجل نفسه لنفس المفتاح
+    headers: { "Idempotency-Key": `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}` },
+    body: JSON.stringify(payload),
+  });
 export const getSchedules = () => req("/api/schedules").then(asArray);
 export const cancelSchedule = (id) => req(`/api/schedule/${id}`, { method: "DELETE" });
 

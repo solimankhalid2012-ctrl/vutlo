@@ -17,7 +17,7 @@ function requestThroughProxy(port, target, auth, method = "GET") {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (c) => { body += c; });
-      res.on("end", () => resolve({ status: res.statusCode, body, location: res.headers.location }));
+      res.on("end", () => resolve({ status: res.statusCode, body, location: res.headers.location, challenge: res.headers["proxy-authenticate"] }));
     });
     req.on("error", reject);
     req.end();
@@ -79,7 +79,9 @@ describe("وكيل SSRF المحلي", () => {
     proxy.listen(0, "127.0.0.1");
     await once(proxy, "listening");
     const res = await requestThroughProxy(proxy.address().port, "http://127.0.0.1:9/", null);
-    expect(res.status).toBe(403);
+    // 407 لا 403: FFmpeg ينتظر هذا التحدي قبل أن يرسل رمز الوكيل
+    expect(res.status).toBe(407);
+    expect(res.challenge).toMatch(/^Basic /);
     await new Promise((resolve) => proxy.close(resolve));
   });
 
