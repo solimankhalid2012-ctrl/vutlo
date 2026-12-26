@@ -16,14 +16,14 @@
   "hero": {
     "title1": "Video dari YouTube & TikTok",
     "titleGreen": "dengan kualitas sumber (hingga 8K)",
-    "title2": "dengan kualitas sumber",
+    "title2": "tanpa akun, tanpa iklan",
     "subtitle": "Tempel tautan dari YouTube, TikTok, Instagram atau platform dikenal lainnya - deteksi di bawah 500ms, dengan kualitas dari sumber, tanpa akun.",
     "placeholder": "Tempel tautan video di sini… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analisis tautan",
     "analyzing": "Menganalisis…",
     "tryLabel": "Coba",
     "badge1": "Kualitas sumber",
-    "badge2": "Kualitas sumber",
+    "badge2": "Tanpa daftar",
     "badge3": "Tanpa iklan",
     "pasteTooltip": "Tempel dari papan klip",
     "voiceTooltip": "Pencarian suara"
@@ -32,7 +32,7 @@
     "readyTitle": "Video siap diunduh",
     "noWatermark": "Kualitas sesuai sumber",
     "detectedIn": "Terdeteksi dalam",
-    "quality": "Pilih kualitas (AI merekomendasikan)",
+    "quality": "Pilih kualitas (disarankan sesuai kecepatan koneksi)",
     "format": "Pilih format",
     "downloadBtn": "Unduh sekarang",
     "done": "Unduhan selesai!",
@@ -135,14 +135,19 @@
     "share": "Bagikan",
     "qr": "QR",
     "copied": "Tautan disalin!",
-    "count": "unduhan"
+    "count": "unduhan",
+    "failed": "Gagal",
+    "qrFailed": "Gagal membuat kode QR — salin tautannya saja"
   },
   "playlist": {
     "title": "Pengunduh playlist",
     "subtitle": "Tempel tautan playlist/channel — semua antre sekaligus.",
     "videos": "video",
     "all": "Pilih semua",
-    "none": "Batalkan semua"
+    "none": "Batalkan semua",
+    "stop": "Hentikan",
+    "save": "Simpan file",
+    "truncated": "Hanya {n} item pertama yang ditampilkan"
   },
   "sched": {
     "title": "Penjadwal unduhan",
@@ -150,7 +155,16 @@
     "when": "Jalankan pada",
     "save": "Jadwalkan",
     "ok": "Berhasil dijadwalkan",
-    "empty": "Tidak ada tugas terjadwal."
+    "empty": "Tidak ada tugas terjadwal.",
+    "keepOpen": "Biarkan tab ini tetap terbuka: tugas terikat padanya, dan menutupnya membuatmu kehilangan akses ke file.",
+    "status": {
+      "pending": "Menunggu",
+      "running": "Memulai",
+      "done": "Dimulai",
+      "ready": "Siap",
+      "error": "Gagal",
+      "cancelled": "Dibatalkan"
+    }
   },
   "tools": {
     "title": "Pilih alatmu",
@@ -162,6 +176,13 @@
     "compressing": "Mengompres…",
     "lockedFormat": "Format tetap untuk alat ini",
     "playlistAll": "Pilih semua",
-    "playlistNone": "Batalkan semua"
+    "playlistNone": "Batalkan semua",
+    "ready": "{x} siap",
+    "zipReady": "Salinan terkompresi siap",
+    "compress": "Kompres",
+    "savedPct": "hemat {n}%"
+  },
+  "common": {
+    "close": "Tutup"
   }
 }

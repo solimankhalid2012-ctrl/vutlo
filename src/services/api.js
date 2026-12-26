@@ -1,6 +1,7 @@
 // ── طبقة الاتصال بالباكند ──
 import { getAdvOptions } from "../hooks/useAdvOptions.js";
 import { guestHeaders } from "../utils/guest.js";
+import { langHeaders, pick } from "../utils/lang.js";
 
 const BASE = import.meta.env.VITE_API_URL || "";
 
@@ -21,16 +22,16 @@ async function req(path, options = {}) {
     res = await fetch(`${BASE}${path}`, {
       ...rest,
       // ندمج headers بعد options حتى لا يُسقط options.headers ترويسة الضيف.
-      headers: { "Content-Type": "application/json", ...guestHeaders(), ...headers },
+      headers: { "Content-Type": "application/json", ...guestHeaders(), ...langHeaders(), ...headers },
     });
   } catch {
-    const e = new Error("تعذّر الاتصال بالخادم — تأكد أن الخادم يعمل");
+    const e = new Error(pick("تعذّر الاتصال بالخادم — تحقق من اتصالك وحاول مجدداً", "Could not reach the server — check your connection and try again"));
     e.status = 0;
     throw e;
   }
   if (!res.ok) {
     const err = await safeJson(res);
-    const e = new Error(err.error || `Request failed (${res.status})`);
+    const e = new Error(err.error || pick(`فشل الطلب (${res.status})`, `Request failed (${res.status})`));
     e.status = res.status;
     throw e;
   }

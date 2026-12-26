@@ -13,7 +13,9 @@ import { useDownload } from "../../hooks/useDownload.js";
 import { useAdvOptions } from "../../hooks/useAdvOptions.js";
 import { useLang } from "../../context/LangContext.jsx";
 import PlatformIcon from "../ui/PlatformIcon.jsx";
+import Icon from "../ui/Icon.jsx";
 import { convertJob, compressJob, gifJob, fileUrl as absFileUrl, saveToDesktop } from "../../services/api.js";
+import { isLocalSite } from "../../config/site.js";
 import { fmtBytes } from "../../utils/formatters.js";
 import ToolSwitcher from "./ToolSwitcher.jsx";
 import GifOptions from "./GifOptions.jsx";
@@ -29,9 +31,7 @@ import PlaylistDownloader from "./PlaylistDownloader.jsx";
  * 2) يحلل الرابط → معاينة
  * 3) يختار الجودة/الصيغة → يحمّل (مع كل الخيارات المتقدمة في لوحة واحدة)
  *
- *كان هنا حاجب خطة (Free ≤1080p والباقي Pro) ⇒ قفل جودات ورسائل ترقية
- * و صفحة أسعار. أُزيل نظام الدفع بالكامل: كل الجودات متاحة للجميع، ويبقى
- * عمود plan في القاعدة (يمكن منحه من لوحة الأدمن) دون أي أثر على الحدود.
+ * لا خطط ولا دفع: كل الجودات التي يوفرها المصدر متاحة للجميع.
  */
 export default function LinkInput({ compact = false, initialUrl = "" }) {
   const { t, lang } = useLang();
@@ -112,9 +112,10 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
       const r = kind === "mp3" ? await convertJob(job.jobId, "mp3")
         : kind === "zip" ? await compressJob(job.jobId, 28)
           : await gifJob(job.jobId, { ...gifOpts });
-      setToolMsg({ label: kind === "mp3" ? "MP3 جاهز" : kind === "zip" ? "النسخة المضغوطة جاهزة" : "GIF جاهز", ...r });
+      const label = kind === "zip" ? t("tools.zipReady") : t("tools.ready").replace("{x}", kind.toUpperCase());
+      setToolMsg({ label, ...r });
     } catch (e) {
-      setToolMsg({ label: "" + (e.message || "فشلت الأداة"), error: true });
+      setToolMsg({ label: e.message || t("history.failed"), error: true });
     } finally { setToolBusy(""); }
   };
 
@@ -128,11 +129,9 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
      التطبيق يعمل محلياً ⇒ نسخ الملف يتم عبر السيرفر (صلاحية قرص)، فيظهر الملف
      على سطح المكتب مباشرة بلا نافذة "حفظ باسم". الملف المحفوظ = تنزيله، أو
      ناتج أداة (MP3/GIF/ضغط) إن وُجد، والخيار الأحدث أولاً. */
-  const desktopTarget = (job?.status === "done" && job?.fileName
-    ? job.fileName
-    : toolMsg && !toolMsg.error && toolMsg.fileUrl
-      ? String(toolMsg.fileUrl).split("/").pop()
-      : "") || "";
+  const toolFile = toolMsg && !toolMsg.error && toolMsg.fileUrl ? String(toolMsg.fileUrl).split("/").pop() : "";
+  // سطح المكتب المقصود هو سطح مكتب جهاز الخادم ⇒ لا معنى للزر على موقع منشور
+  const desktopTarget = isLocalSite() && job?.status === "done" ? toolFile || job.fileName || "" : "";
 
   const saveOnDesktop = async () => {
     if (!desktopTarget || deskBusy) return;
@@ -141,7 +140,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
       const r = await saveToDesktop(desktopTarget);
       setDeskMsg({ ok: true, text: r.path || r.fileName });
     } catch (e) {
-      setDeskMsg({ ok: false, text: e.message || "تعذّر الحفظ على سطح المكتب" });
+      setDeskMsg({ ok: false, text: e.message || (ar ? "تعذّر الحفظ على سطح المكتب" : "Could not save to the Desktop") });
     } finally {
       setDeskBusy(false);
       setTimeout(() => setDeskMsg(null), 8000);
@@ -171,8 +170,8 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
           <div className="relative flex flex-col gap-3 sm:flex-row bg-void-100/50 rounded-[24px] p-1.5">
             <div className="relative flex-1 min-w-0">
               <div className="absolute inset-0 bg-gradient-to-r from-emerald/20 via-transparent to-mint/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[22px]" />
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-white/50">
-
+              <span className="pointer-events-none absolute left-4 top-1/2 z-20 flex -translate-y-1/2 text-white/40">
+                <Icon name="link" size={20} />
               </span>
               <input
                 ref={inputRef}
@@ -181,11 +180,15 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                 onChange={(e) => { setUrl(e.target.value); if (status !== "idle") reset(); }}
                 onKeyDown={(e) => e.key === "Enter" && handleFetch()}
                 placeholder={t("hero.placeholder")}
+                aria-label={t("hero.placeholder")}
+                inputMode="url"
                 className="input-premium relative z-10 pl-14 pr-12 py-4 text-left bg-transparent"
                 autoComplete="off"
                 spellCheck={false}
               />
-              {/* Platform badge */}
+              {/* Platform badge — التوسيط على الحاوية: transform الخاص بـframer-motion
+                  يلغي -translate-y-1/2 على العنصر نفسه فتنزاح الشارة لأسفل الحقل */}
+              <div className="pointer-events-none absolute inset-y-0 right-3 z-20 flex items-center">
               <AnimatePresence>
                 {detected?.platform && (
                   <motion.span
@@ -193,7 +196,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.9 }}
                     transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 badge badge-emerald"
+                    className="badge badge-emerald"
                     style={{ borderColor: detected.platform.color + "66" }}
                   >
                     {/*الاسم + الزمن كانا يغطيان النص المكتوب على الجوال
@@ -205,6 +208,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                   </motion.span>
                 )}
               </AnimatePresence>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
@@ -220,10 +224,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                       {t("hero.analyzing")}
                     </>
                   ) : (
-                    <>
-                      <span className="relative z-10"></span>
-                      {t("hero.fetchBtn")}
-                    </>
+                    t("hero.fetchBtn")
                   )}
                 </span>
                 <span className="absolute inset-0 bg-gradient-to-r from-emerald-light to-emerald opacity-0 group-hover:opacity-20 transition-opacity rounded-[22px]" />
@@ -237,7 +238,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1, duration: 0.3 }}
-              className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-white/45"
+              className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-2.5 text-[11px] text-white/45"
             >
               <span className="font-medium">{t("hero.tryLabel")}:</span>
               {["YouTube", "TikTok", "Instagram", "X", "Facebook", "Reddit"].map((p) => (
@@ -263,6 +264,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
+            role="alert"
             className="mt-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 flex items-center gap-3 text-sm"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
@@ -279,7 +281,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="mt-4 card-premium overflow-hidden"
+            className="mt-4 card-premium overflow-hidden p-4 sm:p-5"
           >
             <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
               {/* Thumbnail */}
@@ -293,11 +295,11 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                     animate={{ scale: 1 }}
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-6xl">
-                    {detected?.platform?.icon || ""}
+                  <div className="flex h-full w-full items-center justify-center text-white/25">
+                    <Icon name="film" size={44} strokeWidth={1.5} />
                   </div>
                 )}
-                {info?.duration && (
+                {info?.durationSec > 0 && (
                   <span className="absolute bottom-3 right-3 rounded-lg bg-black/80 backdrop-blur px-2.5 py-1 text-xs font-black">
                     {info.duration}
                   </span>
@@ -339,7 +341,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                         {info.uploader}
                       </span>
                     )}
-                    {info?.durationSec && (
+                    {info?.durationSec > 0 && (
                       <span className="badge badge-neutral flex items-center gap-1">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                         {info.duration}
@@ -410,7 +412,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                       })}
                       {active.formats?.length === 1 && (
                         <span className="self-center text-[11px] text-white/40">
-                          {t("tools.lockedFormat") || "صيغة ثابتة لهذه الأداة"}
+                          {t("tools.lockedFormat")}
                         </span>
                       )}
                     </div>
@@ -435,10 +437,10 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                       </div>
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-xs text-white/50">
-                          {Math.round(progress)}% — {job?.notice || (stage === "processing" ? (t("preview.processing") || "جارٍ الدمج/التحويل…") : (t("preview.preparing") || "جارٍ التحميل…"))}
+                          {Math.round(progress)}% — {job?.notice || (stage === "processing" ? t("preview.processing") : t("preview.preparing"))}
                         </p>
                         <button onClick={cancel} className="btn-ghost !py-1.5 !px-3 text-xs !border-red-500/40 !text-red-300">
-                         {t("preview.cancel") || "إلغاء"}
+                         {t("preview.cancel")}
                         </button>
                       </div>
                       {/*بيانات حيّة من yt-dlp: الحجم/السرعة/المتبقّي — تظهر أن
@@ -466,7 +468,8 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                         {job?.size > 0 && <span className="text-xs text-white/45">{fmtBytes(job.size)}</span>}
                       </div>
 
-                      {/* رابط الحفظ الحقيقي */}
+                      {/* رابط الحفظ الحقيقي + نسخة سطح المكتب (محلياً فقط) */}
+                      <div className="flex flex-wrap items-center gap-2">
                       {job?.fileUrl && (
                         <a
                           href={absFileUrl(job.fileUrl)}
@@ -475,33 +478,33 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                         >
                           <span className="flex items-center justify-center gap-2 relative z-10">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            {t("preview.saveFile") || "حفظ الملف على جهازك"}
+                            {t("preview.saveFile")}
                           </span>
                           <span className="absolute inset-0 bg-gradient-to-r from-emerald-light to-emerald opacity-0 group-hover:opacity-20 transition-opacity rounded-[22px]" />
                         </a>
                       )}
 
-                      {/* نسخة داخل البطاقة أيضاً — نفس زر الزاوية */}
-                      {job?.fileName && (
+                      {desktopTarget && (
                         <button
                           type="button"
                           onClick={saveOnDesktop}
                           disabled={deskBusy}
-                          className="btn-ghost btn-primary-sm !text-xs"
+                          className="btn-ghost inline-flex items-center gap-2 !py-3 text-xs"
                         >
-                          {deskBusy ? "…" : ""} {ar ? "سطح المكتب" : "Desktop"}
+                          <Icon name="desktop" size={16} /> {deskBusy ? "…" : ar ? "سطح المكتب" : "Desktop"}
                         </button>
                       )}
+                      </div>
 
                       {/*أدوات ما بعد التحميل — بديل سريع لكل أداة */}
                       {job?.format !== "mp3" && !compressAfterDone && (
                         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-                          <span className="text-xs font-bold text-white/45">{t("preview.tools") || "أدوات"}:</span>
+                          <span className="text-xs font-bold text-white/45">{t("preview.tools")}:</span>
                           <button onClick={() => runTool("mp3")} disabled={!!toolBusy} className="btn-ghost !px-3 !py-1.5 text-xs">
                             {toolBusy === "mp3" ? "…" : "MP3"}
                           </button>
                           <button onClick={() => runTool("zip")} disabled={!!toolBusy} className="btn-ghost !px-3 !py-1.5 text-xs">
-                            {toolBusy === "zip" ? "…" : "ضغط"}
+                            {toolBusy === "zip" ? "…" : t("tools.compress")}
                           </button>
                           <button onClick={() => runTool("gif")} disabled={!!toolBusy} className="btn-ghost !px-3 !py-1.5 text-xs">
                             {toolBusy === "gif" ? "…" : "GIF"}
@@ -509,7 +512,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                         </div>
                       )}
                       {compressAfterDone && toolBusy === "zip" && (
-                        <p className="text-xs text-mint">{t("tools.compressing") || "جارٍ الضغط…"}</p>
+                        <p className="text-xs text-mint">{t("tools.compressing")}</p>
                       )}
 
                       {toolMsg && (
@@ -518,7 +521,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                         ) : (
                           <a href={absFileUrl(toolMsg.fileUrl)} download className="btn-ghost btn-primary-sm !text-xs">
                            {toolMsg.label}{toolMsg.size > 0 && ` — ${fmtBytes(toolMsg.size)}`}
-                            {toolMsg.savedPct > 0 && ` (وفّرت ${toolMsg.savedPct}%)`}
+                            {toolMsg.savedPct > 0 && ` (${t("tools.savedPct").replace("{n}", String(toolMsg.savedPct))})`}
                           </a>
                         )
                       )}
@@ -569,7 +572,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
                   : "border-red-500/40 bg-red-500/10 text-red-300"
               }`}
             >
-              {deskMsg.ok ? "حُفظ على سطح المكتب: " : ""}
+              {deskMsg.ok && (ar ? "حُفظ على سطح المكتب: " : "Saved to Desktop: ")}
               {deskMsg.text}
             </div>
           )}
@@ -581,7 +584,7 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
             className="btn-primary !px-4 !py-3 shadow-glow disabled:opacity-60"
           >
             <span className="flex items-center gap-2 text-sm font-black">
-              {deskBusy ? "…" : ""} {ar ? "حفظ على سطح المكتب" : "Save to Desktop"}
+              <Icon name="desktop" size={18} /> {deskBusy ? "…" : ar ? "حفظ على سطح المكتب" : "Save to Desktop"}
             </span>
           </button>
         </div>

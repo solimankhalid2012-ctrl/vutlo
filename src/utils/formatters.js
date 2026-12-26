@@ -1,4 +1,4 @@
-﻿// formatters — تنسيق المدد والأحجام
+// formatters — تنسيق المدد والأحجام
 export const fmtBytes = (b = 0) => {
   const n = Math.max(0, Number(b) || 0);
   // تحت 10 KB نعرض عشرية، وإلا ظهرت الملفات الصغيرة "0 KB"

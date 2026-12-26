@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
+import { Link } from "react-router-dom";
 import Header from "../components/common/Header.jsx";
 import Footer from "../components/common/Footer.jsx";
 import Modal from "../components/ui/Modal.jsx";
+import Icon from "../components/ui/Icon.jsx";
 import { useLang } from "../context/LangContext.jsx";
 
 const readLocal = () => {
-  try { return JSON.parse(localStorage.getItem("vv-history") || "[]"); }
-  catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem("vv-history") || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
 };
 
 /**
@@ -56,7 +60,9 @@ export default function History() {
       }
       await navigator.clipboard.writeText(url);
       flash(t("history.copied"));
-    } catch { flash(url); }
+    } catch (e) {
+      if (e?.name !== "AbortError") flash(url); // إغلاق نافذة المشاركة ليس فشلاً
+    }
   };
 
   const fmtDate = (at) => {
@@ -86,9 +92,9 @@ export default function History() {
 
         {items.length === 0 ? (
           <div className="card mt-6 p-10 text-center">
-            <div className="text-5xl"></div>
+            <div className="flex justify-center text-white/30"><Icon name="history" size={44} /></div>
             <p className="mt-3 text-white/60">{t("history.empty")}</p>
-            <a href="/" className="btn-primary mt-4">{t("nav.home")}</a>
+            <Link to="/" className="btn-primary mt-4">{t("nav.home")}</Link>
           </div>
         ) : (
           <div className="mt-6 space-y-2">
@@ -96,7 +102,9 @@ export default function History() {
               /* المفتاح لا يكون الرابط وحده: نفس الفيديو قد يُنزَّل أكثر من مرة */
               <div key={`${x.id || x.url}-${i}`} className="card !p-3 flex items-center gap-3">
                 <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-void-700 text-2xl">
-                  {x.thumb ? <img src={x.thumb} alt="" className="h-full w-full object-cover" /> : ""}
+                  {x.thumb
+                    ? <img src={x.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                    : <Icon name="film" size={22} className="text-white/30" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-bold">{x.title || x.url}</div>
@@ -124,7 +132,7 @@ export default function History() {
       </main>
 
       {/* نافذة QR لكل فيديو */}
-      <Modal open={!!qr} onClose={() => { setQr(null); setQrAllowed(false); }}>
+      <Modal open={!!qr} label="QR Code" onClose={() => { setQr(null); setQrAllowed(false); }}>
         <div className="text-center">
           <h3 className="font-black">QR Code</h3>
           <p className="mt-1 truncate text-xs text-white/50" dir="ltr">{qr?.url}</p>
@@ -155,16 +163,16 @@ export default function History() {
               onError={(e) => {
                 // فشل الخدمة الخارجية ⇒ أخبر المستخدم بدل صورة مكسورة
                 e.currentTarget.style.display = "none";
-                setToast(t("history.qrFailed") || "تعذّر توليد رمز QR — انسخ الرابط بدل ذلك");
+                flash(t("history.qrFailed"));
               }}
             />
           )}
-          <button onClick={() => setQr(null)} className="btn-primary mt-4 w-full">{t("history.open")}</button>
+          <button type="button" onClick={() => { setQr(null); setQrAllowed(false); }} className="btn-primary mt-4 w-full">{t("common.close")}</button>
         </div>
       </Modal>
 
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-2xl bg-emerald px-5 py-3 font-bold text-on-accent shadow-glow">
+        <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-emerald px-5 py-3 font-bold text-on-accent shadow-glow">
           {toast}
         </div>
       )}

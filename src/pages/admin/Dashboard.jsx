@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import AdminLayout from "../../layouts/AdminLayout.jsx";
 import { useLang } from "../../context/LangContext.jsx";
-import { adminStats, isAdmin, adminLogout } from "../../services/adminApi.js";
+import { adminStats, adminMessages, isAdmin, adminLogout } from "../../services/adminApi.js";
 
 /** اللوحة الرئيسية — إحصائيات حية + المهام النشطة + الأحدث */
 export default function AdminDashboard() {
@@ -12,6 +12,7 @@ export default function AdminDashboard() {
   const nav = useNavigate();
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
+  const [inbox, setInbox] = useState([]);
 
   // قيم افتراضية حتى لا تنهار الصفحة لو نقص حقل من رد الخادم
   const normalize = (raw) => {
@@ -36,7 +37,7 @@ export default function AdminDashboard() {
     let alive = true;
     const load = () =>
       adminStats()
-        .then((d) => { if (alive) setStats(normalize(d)); })
+        .then((d) => { if (alive) { setStats(normalize(d)); setError(""); } })
         .catch((e) => {
           if (!alive) return;
           if (e.status === 401) { adminLogout(); nav("/admin/login"); return; }
@@ -50,7 +51,16 @@ export default function AdminDashboard() {
     return () => { alive = false; clearInterval(id); };
   }, [nav]);
 
-  if (error) return <AdminLayout><p className="text-red-300">{error}</p></AdminLayout>;
+  // رسائل «تواصل معنا» كانت تُعدّ هنا ولا تُعرض في أي مكان ⇒ لا أحد يقرؤها
+  const messageCount = stats?.totals?.messages ?? 0;
+  useEffect(() => {
+    if (!messageCount) { setInbox([]); return; }
+    let alive = true;
+    adminMessages().then((rows) => { if (alive) setInbox(rows); }).catch(() => { /* تظهر مع الدورة التالية */ });
+    return () => { alive = false; };
+  }, [messageCount]);
+
+  if (error && !stats) return <AdminLayout><p className="text-red-300">{error}</p></AdminLayout>;
   if (!stats) return <AdminLayout><p className="text-white/50">…</p></AdminLayout>;
 
   const cards = [
@@ -67,6 +77,7 @@ export default function AdminDashboard() {
       <Helmet><title>Admin Dashboard — Vutlo</title></Helmet>
       <AdminLayout>
         <h1 className="text-2xl font-black">{ar ? "لوحة التحكم" : "Dashboard"}</h1>
+        {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map(([icon, label, v]) => (
             <div key={label} className="card !p-4">
@@ -89,6 +100,23 @@ export default function AdminDashboard() {
                 <div className="h-full bg-emerald transition-all" style={{ width: `${j.progress || 0}%` }} />
               </div>
             </div>
+          ))}
+        </div>
+
+        <h2 className="mt-6 font-black">{ar ? "رسائل التواصل" : "Contact messages"} ({messageCount})</h2>
+        <p className="text-xs text-white/40">
+          {ar ? "محفوظة في ذاكرة الخادم فقط — تختفي عند إعادة تشغيله." : "Kept in server memory only — cleared when it restarts."}
+        </p>
+        <div className="mt-2 space-y-1.5">
+          {inbox.length === 0 && <p className="text-sm text-white/40">—</p>}
+          {inbox.map((m) => (
+            <article key={m.id} className="card !p-3">
+              <header className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold">{m.name || "—"} · <a className="text-emerald hover:underline" dir="ltr" href={`mailto:${m.email}`}>{m.email}</a></span>
+                <time className="text-white/40">{new Date(m.at).toLocaleString(lang)}</time>
+              </header>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-white/75" dir="auto">{m.message}</p>
+            </article>
           ))}
         </div>
       </AdminLayout>

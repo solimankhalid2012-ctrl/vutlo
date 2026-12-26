@@ -16,14 +16,14 @@
   "hero": {
     "title1": "Des vidéos YouTube et TikTok",
     "titleGreen": "dans la qualité de la source (jusqu'à 8K)",
-    "title2": "dans la qualité de la source",
+    "title2": "sans compte ni publicité",
     "subtitle": "Collez un lien depuis YouTube, TikTok, Instagram ou d'autres plateformes connues - détection en moins de 500 ms, dans la qualité fournie par la source, sans compte.",
     "placeholder": "Collez le lien vidéo ici… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analyser le lien",
     "analyzing": "Analyse…",
     "tryLabel": "Essayer",
     "badge1": "Qualité source",
-    "badge2": "Qualité source",
+    "badge2": "Sans inscription",
     "badge3": "Sans publicité",
     "pasteTooltip": "Coller depuis le presse-papiers",
     "voiceTooltip": "Recherche vocale"
@@ -32,7 +32,7 @@
     "readyTitle": "Vidéo prête à télécharger",
     "noWatermark": "Qualité fournie par la source",
     "detectedIn": "Détecté en",
-    "quality": "Choisissez la qualité (l'IA recommande)",
+    "quality": "Choisissez la qualité (suggérée selon votre connexion)",
     "format": "Choisissez le format",
     "downloadBtn": "Télécharger",
     "done": "Téléchargement terminé !",
@@ -135,14 +135,19 @@
     "share": "Partager",
     "qr": "QR",
     "copied": "Lien copié !",
-    "count": "téléchargements"
+    "count": "téléchargements",
+    "failed": "Échec",
+    "qrFailed": "Impossible de générer le QR code — copiez plutôt le lien"
   },
   "playlist": {
     "title": "Téléchargeur de playlists",
     "subtitle": "Collez un lien playlist ou chaîne — tout est préparé d'un coup.",
     "videos": "vidéos",
     "all": "Tout sélectionner",
-    "none": "Tout désélectionner"
+    "none": "Tout désélectionner",
+    "stop": "Arrêter",
+    "save": "Enregistrer",
+    "truncated": "Seuls les {n} premiers éléments sont affichés"
   },
   "sched": {
     "title": "Planificateur",
@@ -150,7 +155,16 @@
     "when": "Exécuter à",
     "save": "Planifier",
     "ok": "Planifié avec succès",
-    "empty": "Aucune tâche planifiée."
+    "empty": "Aucune tâche planifiée.",
+    "keepOpen": "Gardez cet onglet ouvert : les tâches y sont liées et sa fermeture fait perdre l'accès au fichier.",
+    "status": {
+      "pending": "En attente",
+      "running": "Démarrage",
+      "done": "Lancé",
+      "ready": "Prêt",
+      "error": "Échec",
+      "cancelled": "Annulé"
+    }
   },
   "tools": {
     "title": "Choisissez votre outil",
@@ -162,6 +176,13 @@
     "compressing": "Compression…",
     "lockedFormat": "Format fixe pour cet outil",
     "playlistAll": "Tout sélectionner",
-    "playlistNone": "Tout désélectionner"
+    "playlistNone": "Tout désélectionner",
+    "ready": "{x} prêt",
+    "zipReady": "Version compressée prête",
+    "compress": "Compresser",
+    "savedPct": "{n} % économisés"
+  },
+  "common": {
+    "close": "Fermer"
   }
 }

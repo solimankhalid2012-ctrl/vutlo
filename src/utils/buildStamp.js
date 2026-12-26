@@ -1,4 +1,4 @@
-﻿/**
+/**
  * بصمة الحزمة + تحديث تلقائي للتبويب القديم.
  *
  * السبب: خطأ "Uncaught (in promise) SyntaxError: Unexpected end of JSON input"

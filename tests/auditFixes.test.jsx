@@ -60,8 +60,10 @@ describe("أزيل حدّ الخطة — كل الجودات متاحة بلا 4
 });
 
 describe("listJobs / getJob — لا circular JSON", () => {
-  it("retryTimer حيّ يكسر JSON على الكائن الخام", () => {
-    // يثبت أن الخطر حقيقي وليس افتراضياً
+  it("retryTimer حيّ يكسر JSON على الكائن الخام", async () => {
+    // يثبت أن الخطر حقيقي وليس افتراضياً. مؤقّت Node صراحةً كما في الخادم:
+    // setTimeout العام داخل jsdom يعيد رقماً لا كائناً.
+    const { setTimeout, clearTimeout } = await import("node:timers");
     const timer = setTimeout(() => {}, 60_000);
     const raw = { jobId: "job_probe", status: "running", progress: 5, createdAt: 1, retryTimer: timer };
     expect(() => JSON.stringify(raw)).toThrow(/circular/i);

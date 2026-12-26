@@ -16,14 +16,14 @@
   "hero": {
     "title1": "Videos von YouTube & TikTok",
     "titleGreen": "in Quellqualität (bis zu 8K)",
-    "title2": "in der Qualität der Quelle",
+    "title2": "ohne Konto, ohne Werbung",
     "subtitle": "Füge einen Link von YouTube, TikTok, Instagram oder anderen bekannten Plattformen ein - Erkennung in unter 500 ms, in der von der Quelle bereitgestellten Qualität, ohne Konto.",
     "placeholder": "Videolink hier einfügen… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Link analysieren",
     "analyzing": "Analysiere…",
     "tryLabel": "Testen",
     "badge1": "Quellqualität",
-    "badge2": "Quellqualität",
+    "badge2": "Ohne Anmeldung",
     "badge3": "Keine Werbung",
     "pasteTooltip": "Aus Zwischenablage einfügen",
     "voiceTooltip": "Sprachsuche"
@@ -32,7 +32,7 @@
     "readyTitle": "Video bereit zum Download",
     "noWatermark": "Qualität wie von der Quelle bereitgestellt",
     "detectedIn": "Erkannt in",
-    "quality": "Qualität wählen (KI empfiehlt)",
+    "quality": "Qualität wählen (Vorschlag nach Verbindungsgeschwindigkeit)",
     "format": "Format wählen",
     "downloadBtn": "Jetzt herunterladen",
     "done": "Download fertig!",
@@ -135,14 +135,19 @@
     "share": "Teilen",
     "qr": "QR",
     "copied": "Link kopiert!",
-    "count": "Downloads"
+    "count": "Downloads",
+    "failed": "Fehlgeschlagen",
+    "qrFailed": "QR-Code konnte nicht erstellt werden — kopiere stattdessen den Link"
   },
   "playlist": {
     "title": "Playlist-Downloader",
     "subtitle": "Playlist- oder Kanal-Link einfügen — alles auf einmal.",
     "videos": "Videos",
     "all": "Alle auswählen",
-    "none": "Auswahl aufheben"
+    "none": "Auswahl aufheben",
+    "stop": "Stopp",
+    "save": "Speichern",
+    "truncated": "Nur die ersten {n} Einträge werden angezeigt"
   },
   "sched": {
     "title": "Download-Planer",
@@ -150,7 +155,16 @@
     "when": "Ausführen um",
     "save": "Planen",
     "ok": "Erfolgreich geplant",
-    "empty": "Keine geplanten Aufgaben."
+    "empty": "Keine geplanten Aufgaben.",
+    "keepOpen": "Lass diesen Tab geöffnet: Die Aufgaben gehören zu ihm, beim Schließen geht der Zugriff auf die Datei verloren.",
+    "status": {
+      "pending": "Wartet",
+      "running": "Startet",
+      "done": "Gestartet",
+      "ready": "Fertig",
+      "error": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen"
+    }
   },
   "tools": {
     "title": "Wähle dein Werkzeug",
@@ -162,6 +176,13 @@
     "compressing": "Komprimieren…",
     "lockedFormat": "Festes Format für dieses Werkzeug",
     "playlistAll": "Alle auswählen",
-    "playlistNone": "Auswahl aufheben"
+    "playlistNone": "Auswahl aufheben",
+    "ready": "{x} fertig",
+    "zipReady": "Komprimierte Kopie fertig",
+    "compress": "Komprimieren",
+    "savedPct": "{n} % gespart"
+  },
+  "common": {
+    "close": "Schließen"
   }
 }

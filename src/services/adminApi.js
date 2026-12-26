@@ -1,5 +1,7 @@
 // Admin API client — توكن الأدمن وحده، في sessionStorage (يمسح بإغلاق التبويب).
 // الجمهور ضيوف بلا توكنات؛ هذا التوكن منفصل بسر ADMIN_JWT_SECRET.
+import { langHeaders, pick } from "../utils/lang.js";
+
 const BASE = import.meta.env.VITE_API_URL || "";
 const KEY = "vv-admin-token";
 
@@ -13,11 +15,11 @@ const clearToken = () => {
 };
 
 function friendly(status, serverMsg) {
-  if (status === 401) return "بيانات دخول المدير غير صحيحة";
-  if (status === 429) return "محاولات كثيرة جداً — انتظر قليلاً ثم أعد المحاولة";
-  if (status === 403) return "لا تملك صلاحية لهذا الإجراء";
-  if (status >= 500) return "خطأ في الخادم — حاول لاحقاً";
-  return serverMsg || `فشل الطلب (${status})`;
+  if (status === 401) return pick("بيانات دخول المدير غير صحيحة", "Incorrect admin credentials");
+  if (status === 429) return pick("محاولات كثيرة جداً — انتظر قليلاً ثم أعد المحاولة", "Too many attempts — wait a little and try again");
+  if (status === 403) return pick("لا تملك صلاحية لهذا الإجراء", "You are not allowed to do this");
+  if (status >= 500) return pick("خطأ في الخادم — حاول لاحقاً", "Server error — try again later");
+  return serverMsg || pick(`فشل الطلب (${status})`, `Request failed (${status})`);
 }
 
 /** تحليل JSON بأمان — استجابة فارغة تعيد {} بدل رمي SyntaxError */
@@ -33,10 +35,10 @@ async function areq(path, options = {}) {
   try {
     res = await fetch(`${BASE}/api/admin${path}`, {
       ...rest,
-      headers: { "Content-Type": "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}), ...headers },
+      headers: { "Content-Type": "application/json", ...langHeaders(), ...(token() ? { Authorization: `Bearer ${token()}` } : {}), ...headers },
     });
   } catch {
-    throw new Error("تعذّر الاتصال بالخادم");
+    throw new Error(pick("تعذّر الاتصال بالخادم", "Could not reach the server"));
   }
   if (!res.ok) {
     const e = await safeJson(res);

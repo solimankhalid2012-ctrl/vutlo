@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState } from "react";
 import { useLang } from "../../context/LangContext.jsx";
 import { uploadFile, absoluteUrl, downloadFile, UPLOAD_LIMITS } from "../../services/uploadApi.js";
 import ScanReport from "./ScanReport.jsx";
+import Icon from "../ui/Icon.jsx";
 
 /** نسخ للحافظة مع بديل للمتصفحات القديمة/السياق غير الآمن */
 async function copy(text) {
@@ -21,6 +22,17 @@ async function copy(text) {
       return ok;
     } catch { return false; }
   }
+}
+
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/** الوسم الصحيح لكل نوع: كان <img> لكل ما يُعرض، فتظهر الفيديوهات صورة مكسورة. */
+function embedHtml({ mode, mime = "", name }, url) {
+  const label = escapeHtml(name);
+  if (mode === "inline" && mime.startsWith("image/")) return `<img src="${url}" alt="${label}">`;
+  if (mode === "inline" && mime.startsWith("video/")) return `<video src="${url}" controls></video>`;
+  if (mode === "inline" && mime.startsWith("audio/")) return `<audio src="${url}" controls></audio>`;
+  return `<a href="${url}">${label}</a>`;
 }
 
 /**
@@ -47,7 +59,7 @@ export default function Uploader() {
   const send = useCallback(async (f) => {
     if (!f) return;
     if (f.size > cap) {
-      setErr({ error: ar ? `الملف أكبر من سقفك (${capMB}MB)` : `File is larger than your ${capMB}MB limit`, status: 413 });
+      setErr({ message: ar ? `الملف أكبر من سقفك (${capMB}MB)` : `File is larger than your ${capMB}MB limit`, status: 413 });
       setDone(null);
       return;
     }
@@ -59,12 +71,12 @@ export default function Uploader() {
     } finally {
       setBusy(false);
     }
-  }, [capMB, ar, lang]);
+  }, [cap, capMB, ar, lang]);
 
   const full = done ? absoluteUrl(done.url) : "";
   const snippets = done
     ? [
-      { key: "html", label: "HTML", text: done.mode === "inline" ? `<img src="${full}" alt="${done.name}">` : `<a href="${full}">${done.name}</a>` },
+      { key: "html", label: "HTML", text: embedHtml(done, full) },
       { key: "md", label: "Markdown", text: `[${done.name}](${full})` },
       { key: "url", label: ar ? "رابط مباشر" : "Direct URL", text: full },
     ]
@@ -110,7 +122,7 @@ export default function Uploader() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current?.click(); }}
         data-testid="upload-drop"
       >
-        <div className="dz-icon" aria-hidden="true"></div>
+        <div className="dz-icon" aria-hidden="true"><Icon name="upload" size={32} /></div>
         <div className="dz-title">
           {busy
             ? `${ar ? "جارٍ الرفع" : "Uploading"} ${Math.round(pct * 100)}%`
@@ -136,8 +148,9 @@ export default function Uploader() {
 
       {err && (
         <div className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200" data-testid="upload-error">
-         {err.error}
-          {err.scan && <ScanReport report={{ ...err.scan, texts: null, disclaimer: null }} compact />}
+         {err.message}
+          {/* الرفض قد يكون لامتداد ممنوع والمحتوى سليم: «OK 0/100» أخضر تحت رسالة رفض يناقضها */}
+          {err.scan && err.scan.verdict !== "safe" && <ScanReport report={{ ...err.scan, texts: null, disclaimer: null }} compact />}
         </div>
       )}
 
@@ -158,7 +171,7 @@ export default function Uploader() {
               {saving ? `${Math.round(dlPct * 100)}%` : `${ar ? "تنزيل" : "Download"}`}
             </button>
             <button type="button" className="btn-ghost-sm" onClick={() => onCopy("main", full)}>
-              {copied === "main" ? "" : (ar ? "نسخ" : "Copy")}
+              {copied === "main" ? (ar ? "تم النسخ" : "Copied") : (ar ? "نسخ" : "Copy")}
             </button>
           </div>
           {saving && (
@@ -167,7 +180,7 @@ export default function Uploader() {
             </div>
           )}
 
-          {/* معاينة مباشرة — نضمن الأناواع سليمة قبل أن يستخدمها المستخدم */}
+          {/* معاينة مباشرة — يتأكد المستخدم من الملف قبل مشاركة رابطه */}
           <div className="overflow-hidden rounded-xl border border-white/10 bg-black/30">
             {done.mode === "inline" && /^image\//.test(done.mime) && (
               <img src={full} alt={done.name} className="max-h-64 w-full object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
@@ -180,9 +193,9 @@ export default function Uploader() {
             )}
             {done.mode !== "inline" && (
               <div className="flex items-center gap-3 p-4 text-sm text-white/70">
-                <span aria-hidden="true"></span>
+                <Icon name="file" size={18} />
                 <span className="truncate">{done.name}</span>
-                <span className="ml-auto shrink-0 text-white/40">{(done.size / 1048576).toFixed(2)}MB</span>
+                <span className="ms-auto shrink-0 text-white/40">{(done.size / 1048576).toFixed(2)}MB</span>
               </div>
             )}
           </div>
@@ -193,7 +206,7 @@ export default function Uploader() {
                 <div className="mb-1 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-white/40">
                   {s.label}
                   <button type="button" onClick={() => onCopy(s.key, s.text)} className="text-emerald hover:text-mint">
-                    {copied === s.key ? "" : (ar ? "نسخ" : "copy")}
+                    {copied === s.key ? (ar ? "تم" : "copied") : (ar ? "نسخ" : "copy")}
                   </button>
                 </div>
                 <code className="block truncate text-[11px] text-white/70" dir="ltr">{s.text}</code>

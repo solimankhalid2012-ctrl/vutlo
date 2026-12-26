@@ -7,6 +7,8 @@
 // الإحصاءات مشتركة بين كل من يعرضها (الواجهة الرئيسية + رابط التحميل)
 // عبر متجر مصغّر: استعلام واحد، وتصويت واحد يُحدِّث الجميع فوراً.
 
+import { langHeaders } from "../utils/lang.js";
+
 const BASE = import.meta.env.VITE_API_URL || "";
 const KEY_CLIENT = "vv-rater"; // معرّف هذا المتصفح ⇒ صوت واحد
 const KEY_MINE = "vv-rating";  // تقييمي (نفس مفتاح RatingStars)
@@ -95,7 +97,7 @@ export async function postRating(stars, lang) {
     try {
       res = await fetch(`${BASE}/api/rating`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...langHeaders() },
         body: JSON.stringify({ stars: Number(stars), clientId: clientId() }),
       });
     } catch {
@@ -119,16 +121,20 @@ export async function postRating(stars, lang) {
 
 /** سحب التقييم وحذف معرّف المتصفح محلياً */
 export async function withdrawRating(lang) {
-  const id = localStorage.getItem(KEY_CLIENT);
+  let id = ephemeral;
+  try { id = localStorage.getItem(KEY_CLIENT) || ephemeral; } catch { /* وضع خصوصية: المعرّف في الذاكرة */ }
   if (!id) return true;
   const res = await fetch(`${BASE}/api/rating`, {
     method: "DELETE",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...langHeaders() },
     body: JSON.stringify({ clientId: id }),
   });
   if (!res.ok) throw new Error(lang === "en" ? "Could not withdraw the rating" : "تعذّر سحب التقييم");
-  localStorage.removeItem(KEY_CLIENT);
-  localStorage.removeItem(KEY_MINE);
+  ephemeral = null;
+  try {
+    localStorage.removeItem(KEY_CLIENT);
+    localStorage.removeItem(KEY_MINE);
+  } catch { /* لا تخزين أصلاً */ }
   publish({ stats: await parse(res, lang) });
   return true;
 }

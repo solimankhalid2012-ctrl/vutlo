@@ -16,14 +16,14 @@
   "hero": {
     "title1": "Vídeo de YouTube y TikTok",
     "titleGreen": "con la calidad de la fuente (hasta 8K)",
-    "title2": "con la calidad de la fuente",
+    "title2": "sin cuenta ni anuncios",
     "subtitle": "Pega un enlace de YouTube, TikTok, Instagram u otras plataformas conocidas: detección en menos de 500 ms, con la calidad que ofrece la fuente, sin cuenta.",
     "placeholder": "Pega el enlace del vídeo aquí… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analizar enlace",
     "analyzing": "Analizando…",
     "tryLabel": "Prueba",
     "badge1": "Calidad de origen",
-    "badge2": "Calidad de origen",
+    "badge2": "Sin registro",
     "badge3": "Sin anuncios",
     "pasteTooltip": "Pegar desde el portapapeles",
     "voiceTooltip": "Búsqueda por voz"
@@ -32,7 +32,7 @@
     "readyTitle": "Vídeo listo para descargar",
     "noWatermark": "Calidad según la fuente",
     "detectedIn": "Detectado en",
-    "quality": "Elige calidad (la IA recomienda)",
+    "quality": "Elige la calidad (sugerida según tu conexión)",
     "format": "Elige formato",
     "downloadBtn": "Descargar ahora",
     "done": "¡Descarga completa!",
@@ -135,14 +135,19 @@
     "share": "Compartir",
     "qr": "QR",
     "copied": "¡Enlace copiado!",
-    "count": "descargas"
+    "count": "descargas",
+    "failed": "Falló",
+    "qrFailed": "No se pudo generar el código QR — copia el enlace"
   },
   "playlist": {
     "title": "Descargador de playlists",
     "subtitle": "Pega una playlist o canal — todo en cola a la vez.",
     "videos": "vídeos",
     "all": "Seleccionar todo",
-    "none": "Quitar todo"
+    "none": "Quitar todo",
+    "stop": "Detener",
+    "save": "Guardar",
+    "truncated": "Solo se muestran los primeros {n} elementos"
   },
   "sched": {
     "title": "Programar descarga",
@@ -150,7 +155,16 @@
     "when": "Ejecutar a las",
     "save": "Programar",
     "ok": "Programado correctamente",
-    "empty": "Sin tareas programadas."
+    "empty": "Sin tareas programadas.",
+    "keepOpen": "Mantén esta pestaña abierta: las tareas dependen de ella y al cerrarla pierdes el acceso al archivo.",
+    "status": {
+      "pending": "En espera",
+      "running": "Iniciando",
+      "done": "Iniciado",
+      "ready": "Listo",
+      "error": "Falló",
+      "cancelled": "Cancelado"
+    }
   },
   "tools": {
     "title": "Elige tu herramienta",
@@ -162,6 +176,13 @@
     "compressing": "Comprimiendo…",
     "lockedFormat": "Formato fijo para esta herramienta",
     "playlistAll": "Seleccionar todo",
-    "playlistNone": "Quitar todo"
+    "playlistNone": "Quitar todo",
+    "ready": "{x} listo",
+    "zipReady": "Copia comprimida lista",
+    "compress": "Comprimir",
+    "savedPct": "{n} % ahorrado"
+  },
+  "common": {
+    "close": "Cerrar"
   }
 }

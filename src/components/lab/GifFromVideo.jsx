@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useLang } from "../../context/LangContext.jsx";
 import { GIF_DEFAULT } from "../../utils/tools.js";
 import { uploadFile, gifFromUpload, absoluteUrl, downloadFile } from "../../services/uploadApi.js";
 import GifOptions from "../downloader/GifOptions.jsx";
 import ScanReport from "./ScanReport.jsx";
+import Icon from "../ui/Icon.jsx";
 
 /** مدة الفيديو من بياناته الوصفية (قبل الرفع) — GifOptions يحتاجها ليحدّ البداية */
 function readDuration(file) {
@@ -39,12 +40,10 @@ export default function GifFromVideo() {
   const [saved, setSaved] = useState(false);
   const inputRef = useRef(null);
 
-  useEffect(() => () => { if (up?.url) URL.revokeObjectURL(up.url); }, [up]);
-
   const pick = async (f) => {
-    if (!f) return;
+    if (!f || busy) return;
     if (!/^video\//i.test(f.type || "") && !/\.(mp4|mov|webm|mkv|avi|m4v|mpg|mpeg|wmv|flv|3gp|ts|ogv)$/i.test(f.name || "")) {
-      setErr({ error: ar ? "اختر ملف فيديو" : "Pick a video file" });
+      setErr({ message: ar ? "اختر ملف فيديو" : "Pick a video file" });
       return;
     }
     setFile(f); setGif(null); setErr(null); setUp(null); setUpPct(0);
@@ -95,7 +94,7 @@ export default function GifFromVideo() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current?.click(); }}
         data-testid="gif-drop"
       >
-        <div className="dz-icon" aria-hidden="true">+</div>
+        <div className="dz-icon" aria-hidden="true"><Icon name="film" size={32} /></div>
         <div className="dz-title">
           {busy
             ? up ? (ar ? "جارٍ التحويل…" : "Converting…") : `${ar ? "جارٍ الرفع" : "Uploading"} ${Math.round(upPct * 100)}%`
@@ -115,7 +114,7 @@ export default function GifFromVideo() {
       </div>
 
       {err && (
-        <p className="mt-3 text-sm text-red-300" data-testid="gif-error">{err.error}</p>
+        <p className="mt-3 text-sm text-red-300" data-testid="gif-error" role="alert">{err.message}</p>
       )}
 
       {up && (

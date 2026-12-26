@@ -45,7 +45,8 @@ const copy = {
   },
 };
 
-const LOCAL_KEYS = ["vv-history", "vv-rater", "vv-consent", "vv-lang", "vv-adv", "vv-guest", "vv-terms-accepted"];
+// كل ما يخزّنه الموقع فعلاً — التصدير الناقص يناقض «كل ما هو مخزّن في متصفحك»
+const LOCAL_KEYS = ["vv-history", "vv-rater", "vv-rating", "vv-consent", "vv-lang", "vv-theme", "vv-adv", "vv-build", "vv-guest"];
 
 export default function MyData() {
   const { lang } = useLang();
@@ -83,15 +84,11 @@ export default function MyData() {
 
   const clearHistory = () => run(() => {
     localStorage.removeItem("vv-history");
-    try { sessionStorage.removeItem("vv-downloads"); } catch { /* لا يوجد */ }
   }, t.historyCleared);
 
   const doWithdrawRating = () => run(() => withdrawRating(lang), t.ratingDone);
 
-  const resetConsent = () => run(() => {
-    withdrawConsent();
-    setNotice(t.consentDone);
-  }, t.consentDone);
+  const resetConsent = () => run(() => withdrawConsent(), t.consentDone);
 
   return (
     <>

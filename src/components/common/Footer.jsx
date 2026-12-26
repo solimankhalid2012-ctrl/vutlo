@@ -107,9 +107,9 @@ export default function Footer() {
         <div className="mt-12 pt-8 border-t border-white/10">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-white/40 md:justify-start">
-              <span>© 2026 {OPERATOR.name}. {t("footer.rights")}</span>
+              <span>© {new Date().getFullYear()} {OPERATOR.name}. {t("footer.rights")}</span>
               <span className="hidden sm:inline">•</span>
-              <span className="text-emerald/50 font-medium">{t("footer.disclaimerTitle").replace("", "")}</span>
+              <span className="text-emerald/50 font-medium">{t("footer.disclaimerTitle")}</span>
               <span className="hidden sm:inline">•</span>
               <span>{t("footer.developer")}</span>
               {SITE && (

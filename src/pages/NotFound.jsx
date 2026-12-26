@@ -11,7 +11,7 @@ export default function NotFound() {
   const ar = lang === "ar";
   return (
     <>
-      <Helmet><title>{ar ? "الصفحة غير موجودة" : "Page not found"} — Vutlo</title></Helmet>
+      <Helmet><title>{ar ? "الصفحة غير موجودة" : "Page not found"} — Vutlo</title><meta name="robots" content="noindex" /></Helmet>
       <Header />
       <main className="mx-auto flex min-h-[50vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
         <p className="text-6xl font-black text-mint">404</p>

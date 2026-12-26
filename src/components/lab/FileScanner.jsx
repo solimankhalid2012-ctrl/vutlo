@@ -2,6 +2,9 @@ import React, { useCallback, useRef, useState } from "react";
 import { useLang } from "../../context/LangContext.jsx";
 import { scan } from "../../../shared/fileScan.js";
 import ScanReport from "./ScanReport.jsx";
+import Icon from "../ui/Icon.jsx";
+
+const BASE = import.meta.env.VITE_API_URL || "";
 
 const MAX_HEAD = 262144; // نفس SCAN_HEAD_BYTES في shared/fileScan.js
 
@@ -26,7 +29,7 @@ async function serverScan({ name, size, head }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 3000);
   try {
-    const res = await fetch("/api/lab/scan", {
+    const res = await fetch(`${BASE}/api/lab/scan`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, size, headB64: bytesToBase64(head) }),
@@ -102,13 +105,13 @@ export default function FileScanner() {
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current?.click(); }}
         data-testid="scan-drop"
       >
-        <div className="dz-icon" aria-hidden="true"></div>
+        <div className="dz-icon" aria-hidden="true"><Icon name="shield" size={32} /></div>
         <div className="dz-title">
           {busy ? (ar ? "جارٍ الفحص…" : "Scanning…") : (ar ? "أفلت ملفاً هنا أو اضغط للاختيار" : "Drop a file here or click to choose")}
         </div>
         <div className="dz-hint">
           {ar
-            ? "أول 256 كيلوبايت بفحصها محرك Python/C++ على الخادم — أو محلياً إن لم يتوفر"
+            ? "أول 256 كيلوبايت يفحصها محرك Python/C++ على الخادم — أو محلياً إن لم يتوفر"
             : "The first 256 KB are scanned by the Python/C++ engine — or locally if unavailable"}
         </div>
         <input

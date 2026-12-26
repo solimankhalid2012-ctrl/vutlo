@@ -75,7 +75,7 @@ export function useAdvOptions() {
   useEffect(() => {
     const fn = (state, isSaved = true) => {
       setAdv(state);
-      if (isSaved) setSaved(true);
+      setSaved(isSaved); // false بعد 1.8s ⇒ شارة «حُفظ» تختفي بدل البقاء للأبد
     };
     listeners.add(fn);
     fn(store, false);

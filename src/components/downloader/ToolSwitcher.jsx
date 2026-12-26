@@ -39,7 +39,7 @@ export default function ToolSwitcher({ value, onChange, className = "" }) {
           </button>
         );
       })}
-      <span className="sr-only">{toolById(value).hint.en}</span>
+      <span className="sr-only">{toolById(value).hint[ar ? "ar" : "en"]}</span>
     </div>
   );
 }

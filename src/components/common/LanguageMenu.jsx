@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLang } from "../../context/LangContext.jsx";
 import { LANGS } from "../../hooks/useLanguage.js";
+import Icon from "../ui/Icon.jsx";
 
-/** أيقونة كوكب بتدرّج — بديل بصري للقائمة المنسدلة القديمة */
+/** أيقونة كرة أرضية */
 const Globe = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
     <circle cx="12" cy="12" r="9" />
@@ -15,8 +16,8 @@ const Globe = () => (
 /**
  *LanguageMenu — قائمة لغات بلمسة تقنية بدل <select> أصيل.
  *
- * لماذا ليست <select>؟ لا يمكن تنسيق عناصرها على الأنظمة/Linux، فبدت
- * foreign وتُقفل بخط النظام لا بالخط الموقع. كما لا تدعم فتحاً بالـEscape
+ * لماذا ليست <select>؟ لا يمكن تنسيق عناصرها على الأنظمة/Linux، فتبدو
+ * غريبة عن الموقع وبخط النظام لا بخطه. كما لا تدعم فتحاً بالـEscape
  * ولا تُغلق بالنقر خارجها ولا تُعلن حالتها لقارئات الشاشة. هنا: قائمة
  * بأزرار، إغلاق بـEscape/خارجها/اختيار، aria-expanded، وتمرير بلوحة المفاتيح.
  *
@@ -126,7 +127,7 @@ export default function LanguageMenu({ variant = "solid", alignEnd = false }) {
                     <span className="lang-item-code">{l.code.toUpperCase()}</span>
                     <span className="lang-item-label">{l.label}</span>
                     {l.rtl && <span className="lang-item-rtl" title="RTL">⇄</span>}
-                    {active && <span className="lang-item-tick" aria-hidden="true"></span>}
+                    {active && <span className="lang-item-tick" aria-hidden="true"><Icon name="check" size={12} strokeWidth={3} /></span>}
                   </button>
                 );
               })}

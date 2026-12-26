@@ -2,7 +2,7 @@
    styles/lab.css — مختبر الملفات
    الأسلوب: شبكة تقنية خفيفة + توهّج أخضر + بطاقات زجاجية،
    مطابق لألوان الموقع (emerald #1db954 على void) بلا كسر الثيم الفاتح
-   (الألوان هنا rgba/شفافية فقط ⇒ تعمل في الوضعين).
+   (كل لون نص/حد مشتق من --c-ink ⇒ يتكيّف مع الوضعين).
    ───────────────────────────────────────────── */
 
 .lab-bg {
@@ -48,9 +48,9 @@
   gap: 0.5rem;
   padding: 0.55rem 1rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgb(var(--c-ink) / 0.1);
+  background: rgb(var(--c-ink) / 0.04);
+  color: rgb(var(--c-ink) / 0.7);
   font-size: 0.85rem;
   font-weight: 800;
   cursor: pointer;
@@ -58,7 +58,7 @@
 }
 
 .lab-tab:hover {
-  color: #fff;
+  color: rgb(var(--c-ink));
   border-color: rgba(13, 190, 104, 0.5);
 }
 
@@ -75,9 +75,9 @@
 }
 
 .lab-panel {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--c-ink) / 0.1);
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--c-ink) / 0.03);
   padding: 1.25rem;
 }
 
@@ -123,18 +123,18 @@
 .dz-title {
   font-size: 0.95rem;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.85);
+  color: rgb(var(--c-ink) / 0.85);
 }
 
 .dz-hint {
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--c-ink) / 0.45);
   word-break: break-all;
 }
 
 /* ── تقرير الفحص ────────────────────────────────────────────────── */
 .scan-report {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--c-ink) / 0.1);
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.25);
   padding: 0.9rem;
@@ -190,7 +190,7 @@
 }
 
 .scan-meta b {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(var(--c-ink) / 0.4);
   font-weight: 700;
   font-size: 0.65rem;
   text-transform: uppercase;
@@ -198,7 +198,7 @@
 }
 
 .scan-meta span {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgb(var(--c-ink) / 0.85);
   font-weight: 700;
 }
 
@@ -206,7 +206,7 @@
   height: 6px;
   margin: 0.75rem 0 0.5rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--c-ink) / 0.08);
   overflow: hidden;
 }
 
@@ -225,7 +225,7 @@
   flex-direction: column;
   gap: 0.35rem;
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgb(var(--c-ink) / 0.75);
 }
 
 .scan-reasons li {
@@ -249,7 +249,7 @@
 .scan-size {
   margin: 0.6rem 0 0;
   font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgb(var(--c-ink) / 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {

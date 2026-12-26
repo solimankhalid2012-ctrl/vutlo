@@ -16,14 +16,14 @@
   "hero": {
     "title1": "Video from YouTube & TikTok",
     "titleGreen": "in source quality (up to 8K)",
-    "title2": "in the source's quality",
+    "title2": "no account, no ads",
     "subtitle": "Paste a link from YouTube, TikTok, Instagram or other known platforms - instant detection, in the quality the source provides, with no account.",
     "placeholder": "Paste your video link here… (youtube.com, tiktok.com, instagram.com …)",
     "fetchBtn": "Analyze link",
     "analyzing": "Analyzing…",
     "tryLabel": "Try",
     "badge1": "Source quality",
-    "badge2": "Source quality",
+    "badge2": "No sign-up",
     "badge3": "No ads",
     "pasteTooltip": "Paste from clipboard",
     "voiceTooltip": "Voice search"
@@ -32,7 +32,7 @@
     "readyTitle": "Video ready to download",
     "noWatermark": "Quality as provided by the source",
     "detectedIn": "Detected in",
-    "quality": "Choose quality (AI suggests the best for you)",
+    "quality": "Choose quality (suggested for your connection speed)",
     "format": "Choose format",
     "downloadBtn": "Download now",
     "done": "Download complete!",
@@ -135,14 +135,19 @@
     "share": "Share",
     "qr": "QR",
     "copied": "Link copied!",
-    "count": "downloads"
+    "count": "downloads",
+    "failed": "Failed",
+    "qrFailed": "Could not generate the QR code — copy the link instead"
   },
   "playlist": {
     "title": "Playlist downloader",
     "subtitle": "Paste a playlist or channel link — all videos queued at once.",
     "videos": "videos",
     "all": "Select all",
-    "none": "Clear all"
+    "none": "Clear all",
+    "stop": "Stop",
+    "save": "Save file",
+    "truncated": "Only the first {n} items are shown"
   },
   "sched": {
     "title": "Download scheduler",
@@ -150,7 +155,16 @@
     "when": "Run at",
     "save": "Schedule",
     "ok": "Scheduled successfully",
-    "empty": "No scheduled tasks."
+    "empty": "No scheduled tasks.",
+    "keepOpen": "Keep this tab open: tasks belong to it, and closing it means losing access to the file.",
+    "status": {
+      "pending": "Waiting",
+      "running": "Starting",
+      "done": "Started",
+      "ready": "Ready",
+      "error": "Failed",
+      "cancelled": "Cancelled"
+    }
   },
   "tools": {
     "title": "Pick your tool",
@@ -162,6 +176,13 @@
     "compressing": "Compressing…",
     "lockedFormat": "Fixed format for this tool",
     "playlistAll": "Select all",
-    "playlistNone": "Clear all"
+    "playlistNone": "Clear all",
+    "ready": "{x} ready",
+    "zipReady": "Compressed copy ready",
+    "compress": "Compress",
+    "savedPct": "saved {n}%"
+  },
+  "common": {
+    "close": "Close"
   }
 }
