@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "server": "node server/server.js",
+    "home": "node scripts/home-helper.mjs",
     "dev:all": "concurrently \"npm run dev\" \"npm run server\"",
     "db:setup": "prisma generate --schema prisma/schema.prisma && prisma db push --skip-generate --schema prisma/schema.prisma",
     "lint": "eslint src server --ext .js,.jsx",

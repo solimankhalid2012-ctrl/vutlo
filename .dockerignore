@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 .ssh
+.vutlo-home.key
 .vercel
 .git
 node_modules

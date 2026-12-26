@@ -5,6 +5,7 @@ deploy/.env.production.example
 # لا نعتمد على .gitignore لاستبعادها: مفاتيح SSH المحلية لا تُرفع مع أي نشر
 # من هذا الجهاز عبر Vercel CLI.
 .ssh
+.vutlo-home.key
 
 # بيانات محلية/إعدادات CLI لا تُرفع
 .vercel

@@ -47,6 +47,7 @@ export const EN = {
   "توقّف مصدر الفيديو عن إرسال البيانات ولم تنجح المحاولات — جرّب لاحقاً أو رابطاً آخر": "The source stopped sending data and retries failed — try later or use another link",
   "أعاد الموقع ملفاً فارغاً — إعادة المحاولة بنسخة أخرى من الفيديو": "The site returned an empty file — retrying with another version of the video",
   "أعاد الموقع المصدر ملفاً فارغاً — جرّب جودة أو صيغة أخرى": "The source site returned an empty file — try another quality or format",
+  "هذا الموقع يحتاج الخادم المساعد وهو غير متصل الآن — جرّب لاحقاً أو رابطاً من موقع آخر": "This site needs the helper server, which is offline right now — try later or use a link from another site",
   "الخادم مشغول الآن — أعد المحاولة بعد لحظات": "The server is busy right now — try again in a moment",
   "تأخر الموقع المصدر في الرد — أعد المحاولة بعد لحظات": "The source site took too long to respond — try again in a moment",
   "هذا المحتوى يتطلب تسجيل الدخول في الموقع المصدر — جرّب رابطاً عاماً": "This content requires signing in on the source site — try a public link",

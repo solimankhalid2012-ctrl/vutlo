@@ -1,5 +1,6 @@
 # نهايات LF دائماً: بصمات CSP تُحسب على نص index.html حرفياً، وتحويلها إلى CRLF
 # عند السحب على Windows يُسقط tests/csp.test.js ويغيّر البصمة.
 * text=auto eol=lf
+*.cmd text eol=crlf
 *.exe binary
 *.png binary

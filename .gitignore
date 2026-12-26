@@ -29,6 +29,9 @@ Thumbs.db
 .idea/
 logs/
 
+# مفتاح الخادم المنزلي (npm run home) — يبقى على جهاز المالك وحده
+.vutlo-home.key
+
 # مفاتيح SSH المحلية — لا تُرفع إطلاقاً
 .ssh/
 
