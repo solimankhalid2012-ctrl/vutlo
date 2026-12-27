@@ -185,5 +185,10 @@
   },
   "common": {
     "close": "Close"
+  },
+  "notice": {
+    "youtubeTitle": "Notice: YouTube downloads are not working right now",
+    "youtubeWhy": "Why: YouTube blocks the servers our site runs on and asks them to prove they are not a robot. The problem is not your link or your device.",
+    "youtubeWorks": "Other sites work, such as TikTok, Instagram, Facebook and X."
   }
 }

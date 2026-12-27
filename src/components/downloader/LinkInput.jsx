@@ -18,6 +18,7 @@ import { convertJob, compressJob, gifJob, fileUrl as absFileUrl, saveToDesktop }
 import { isLocalSite } from "../../config/site.js";
 import { fmtBytes } from "../../utils/formatters.js";
 import ToolSwitcher from "./ToolSwitcher.jsx";
+import YoutubeNotice from "./YoutubeNotice.jsx";
 import GifOptions from "./GifOptions.jsx";
 import RatingStars from "../ui/RatingStars.jsx";
 import useRating from "../../hooks/useRating.js";
@@ -158,6 +159,8 @@ export default function LinkInput({ compact = false, initialUrl = "" }) {
 
   return (
     <div className="w-full">
+      {!compact && <YoutubeNotice />}
+
       {/* ── 1) الأدوات: كل الميزات في مكان واحد قبل التحميل ── */}
       <ToolSwitcher value={tool} onChange={setTool} className="mb-3" />
       <p className="mb-3 text-xs text-white/45">

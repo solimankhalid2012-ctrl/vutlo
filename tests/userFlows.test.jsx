@@ -20,6 +20,7 @@ vi.mock("../src/services/uploadApi.js", async (original) => ({ ...(await origina
 import PlaylistDownloader from "../src/components/downloader/PlaylistDownloader.jsx";
 import ScheduleBox from "../src/components/downloader/ScheduleBox.jsx";
 import Uploader from "../src/components/lab/Uploader.jsx";
+import YoutubeNotice from "../src/components/downloader/YoutubeNotice.jsx";
 import CanonicalTags from "../src/components/common/CanonicalTags.jsx";
 import { useDownload } from "../src/hooks/useDownload.js";
 import { useAdvOptions, setAdvOptions } from "../src/hooks/useAdvOptions.js";
@@ -156,6 +157,32 @@ describe("useDownload", () => {
     await act(async () => { slow.resolve({ jobId: "late" }); });
     expect(api.cancelJob).toHaveBeenCalledWith("late");
     expect(hook.status).toBe("error");
+  });
+});
+
+describe("تنبيه يوتيوب", () => {
+  const notice = () => host.querySelector('[data-testid="youtube-notice"]');
+  const health = (home) => vi.stubGlobal("fetch", vi.fn(async () => ({ text: async () => JSON.stringify({ ok: true, home }) })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("يظهر بالسبب حين لا يعمل يوتيوب", async () => {
+    health(false);
+    await render(<YoutubeNotice />);
+    await until(() => expect(notice()?.textContent).toContain("YouTube blocks the servers"));
+  });
+
+  it("يختفي وحده حين يتصل الخادم المساعد", async () => {
+    health(true);
+    await render(<YoutubeNotice />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 2800)); });
+    expect(notice()).toBeNull();
+  });
+
+  it("خادم نائم لا يؤخر التنبيه", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    await render(<YoutubeNotice />);
+    expect(notice()).toBeNull();
+    await until(() => expect(notice()).toBeTruthy());
   });
 });
 

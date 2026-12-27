@@ -161,6 +161,12 @@ body {
        목표 النقرة يتغيّر بين mousedown وmouseup فيضيع onclick. لون وحدود فقط. */
     @apply border-emerald/30 shadow-[0_16px_48px_rgba(0,0,0,0.5),0_0_0_1px_rgba(13,190,104,0.1)];
   }
+  /* تنبيه: نص مشتق من لون الوضع الحالي ⇒ مقروء ليلاً ونهاراً */
+  .notice-warn {
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.12);
+    color: color-mix(in srgb, #f59e0b 45%, rgb(var(--c-ink)));
+  }
   .card-premium {
     @apply rounded-3xl relative overflow-hidden
     bg-gradient-to-br from-white/10 via-white/5 to-white/10
