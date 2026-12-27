@@ -185,5 +185,10 @@
   },
   "common": {
     "close": "Schließen"
+  },
+  "notice": {
+    "youtubeTitle": "Hinweis: Downloads von YouTube funktionieren derzeit nicht",
+    "youtubeWhy": "Grund: YouTube blockiert die Server, auf denen unsere Seite läuft, und verlangt den Nachweis, dass sie kein Roboter sind. Es liegt weder an deinem Link noch an deinem Gerät.",
+    "youtubeWorks": "Andere Seiten funktionieren, etwa TikTok, Instagram, Facebook und X."
   }
 }

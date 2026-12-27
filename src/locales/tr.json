@@ -185,5 +185,10 @@
   },
   "common": {
     "close": "Kapat"
+  },
+  "notice": {
+    "youtubeTitle": "Duyuru: YouTube indirmeleri şu anda çalışmıyor",
+    "youtubeWhy": "Neden: YouTube, sitemizin çalıştığı sunucuları engelliyor ve robot olmadıklarını kanıtlamalarını istiyor. Sorun bağlantınızda veya cihazınızda değil.",
+    "youtubeWorks": "TikTok, Instagram, Facebook ve X gibi diğer siteler çalışıyor."
   }
 }

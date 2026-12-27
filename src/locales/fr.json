@@ -185,5 +185,10 @@
   },
   "common": {
     "close": "Fermer"
+  },
+  "notice": {
+    "youtubeTitle": "Avis : le téléchargement depuis YouTube ne fonctionne pas actuellement",
+    "youtubeWhy": "Pourquoi : YouTube bloque les serveurs qui hébergent notre site et leur demande de prouver qu'ils ne sont pas des robots. Le problème ne vient ni de votre lien ni de votre appareil.",
+    "youtubeWorks": "Les autres sites fonctionnent, comme TikTok, Instagram, Facebook et X."
   }
 }

@@ -185,5 +185,10 @@
   },
   "common": {
     "close": "Cerrar"
+  },
+  "notice": {
+    "youtubeTitle": "Aviso: las descargas de YouTube no funcionan en este momento",
+    "youtubeWhy": "Motivo: YouTube bloquea los servidores en los que funciona nuestro sitio y les exige demostrar que no son un robot. El problema no está en tu enlace ni en tu dispositivo.",
+    "youtubeWorks": "Los demás sitios funcionan, como TikTok, Instagram, Facebook y X."
   }
 }

@@ -185,5 +185,10 @@
   },
   "common": {
     "close": "Tutup"
+  },
+  "notice": {
+    "youtubeTitle": "Pemberitahuan: unduhan dari YouTube sedang tidak berfungsi",
+    "youtubeWhy": "Alasannya: YouTube memblokir server tempat situs kami berjalan dan meminta bukti bahwa server itu bukan robot. Masalahnya bukan pada tautan atau perangkat Anda.",
+    "youtubeWorks": "Situs lain tetap berfungsi, seperti TikTok, Instagram, Facebook, dan X."
   }
 }
